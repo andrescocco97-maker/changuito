@@ -8,7 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 actualizar.py
+      - name: Precios
+        run: python3 actualizar.py
+        continue-on-error: true
+      - name: Promos de banco
+        run: pip install playwright && python -m playwright install --with-deps chromium && python3 bancos.py
+        continue-on-error: true
       - run: |
           git config user.name precios && git config user.email precios@users.noreply.github.com
-          git add rapido.js && git commit -m "Precios del día" && git push || true
+          git add rapido.js promos.js && git commit -m "Precios y promos del día" && git push || true
