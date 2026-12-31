@@ -35,16 +35,18 @@ function base(){const corto=ruta=>ruta.split("/");
    return{get:async()=>lee(),set:o=>tope(F.updateDoc(ref,campo,col==="casa"?o.json:o)),delete:()=>tope(F.updateDoc(ref,campo,F.deleteField())),
     onSnapshot:ok=>{let antes;const f=()=>{const x=lee(),j=JSON.stringify(x.exists?x.data():null);if(j!==antes){antes=j;ok(x)}};oyentes.add(f);if(hay)f()}}},
   collection:col=>({onSnapshot:ok=>{let antes;const f=()=>{const m=datos[col]||{},j=JSON.stringify(m);if(j!==antes){antes=j;ok({docs:Object.values(m).map(v=>({data:()=>v}))})}};oyentes.add(f);if(hay)f()}})}}
-async function abrir(u){const mia=F.doc(fs,"casas",u.uid);ref=mia;
- try{const q=await F.getDocs(F.query(F.collection(fs,"casas"),F.where("invitados","array-contains",u.email)));
-  const otra=q.docs.find(d=>d.id!==u.uid);
-  if(otra){const k="chg_casa_"+otra.id;if(!localStorage[k])localStorage[k]=confirm((otra.data().dueno||"Alguien")+" te compartió su casa. ¿Usar esa lista y ese menú?")?"si":"no";if(localStorage[k]==="si")ref=otra.ref}}catch(e){console.warn("invitación",e.message)}
- let x;try{x=await F.getDoc(ref)}catch(e){x=null}
+async function invitacion(u){try{const q=await F.getDocs(F.query(F.collection(fs,"casas"),F.where("invitados","array-contains",u.email)));
+ const otra=q.docs.find(d=>d.id!==u.uid);if(!otra||localStorage["chg_casa_"+otra.id])return;
+ const si=confirm((otra.data().dueno||"Alguien")+" te compartió su casa. ¿Usar esa lista y ese menú?");localStorage["chg_casa_"+otra.id]=si?"si":"no";
+ if(si){localStorage.chg_casa_sel=otra.id;location.reload()}}catch(e){console.warn("invitación",e.message)}}
+async function abrir(u){ref=F.doc(fs,"casas",localStorage.chg_casa_sel||u.uid);
+ let x;try{x=await F.getDocFromCache(ref)}catch(e){}
+ if(!x?.exists())try{x=await F.getDoc(ref)}catch(e){x=null;if(localStorage.chg_casa_sel){localStorage.removeItem("chg_casa_sel");location.reload()}}
  if(!x)return null;
  if(!x.exists()){let extras={};try{extras=JSON.parse(localStorage.chg_ex)||{}}catch(e){}await F.setDoc(ref,{dueno:u.email,invitados:[],extras});x=await F.getDoc(ref)}
  datos=x.data();hay=true;
- F.onSnapshot(ref,s=>{if(!s.exists())return;datos=s.data();oyentes.forEach(f=>f())},e=>console.warn("sin acceso",e.message));
- return base()}
+ F.onSnapshot(ref,s=>{if(!s.exists())return;datos=s.data();oyentes.forEach(f=>f())},e=>{console.warn("sin acceso",e.message);if(localStorage.chg_casa_sel){localStorage.removeItem("chg_casa_sel");location.reload()}});
+ invitacion(u);return base()}
 
 const usuario=await new Promise(r=>{const fin=AU.onAuthStateChanged(auth,u=>{fin();r(u)})});
 let db=null;if(usuario)try{db=await abrir(usuario)}catch(e){console.warn("nube",e.message)}
@@ -58,7 +60,7 @@ const vP=vPerfil;vPerfil=()=>{if(!usuario)return vP();const mia=ref?.id===usuari
 const dr=draw;draw=()=>{dr();if(ready&&!usuario&&$("#app")&&!$("#app [data-nube=entrar]")&&!(cocina&&paso>=0))$("#app").insertAdjacentHTML("afterbegin",boton)};
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-nube]");if(!b)return;const a=b.dataset.nube;
  if(a==="entrar")return entrar();
- if(a==="salir"){await AU.signOut(auth);for(const k of ["chg3","chg2","chg_ex","chg_coc"])localStorage.removeItem(k);sessionStorage.clear();return location.reload()}
+ if(a==="salir"){await AU.signOut(auth);for(const k of ["chg3","chg2","chg_ex","chg_coc","chg_casa_sel"])localStorage.removeItem(k);sessionStorage.clear();return location.reload()}
  const m=(a==="quitar"?b.dataset.m:$("#invmail").value.trim().toLowerCase());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return;
  await tope(F.updateDoc(ref,{invitados:a==="quitar"?F.arrayRemove(m):F.arrayUnion(m)}));setTimeout(draw,300)});
 if(ready)draw();

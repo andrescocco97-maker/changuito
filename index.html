@@ -75,7 +75,7 @@ body .nof{display:grid;place-items:center;background:var(--hi)}body .ph.nof,body
 .tres .izq{background:#2A1E2D}.tres .izq .hi-img.nof{background:#2A1E2D;font-size:90px}.tres .bajo .timer-g{width:auto;padding:0 22px}
 @media (min-width:900px) and (orientation:landscape){body .cartel{float:left;width:46%;margin:0 28px 16px 0}body .cartel .hi-img{height:60vh;border-radius:20px}body span.cartel-sin{background:var(--card);border-radius:20px}.cartel .velo{display:none}.sobre{margin-top:0;padding-top:20px;overflow:hidden}.sobre h1{font-size:40px}.sobre~h2{clear:both}}
 </style></head><body><main id="app"><h1>Changuito</h1><p class="m">Cargando…</p></main><nav id="nav"></nav><dialog id="dlg"></dialog>
-<script>window.__nube=new Promise(r=>window.__listo=r);setTimeout(()=>__listo({}),10000);window.claude={use:n=>__nube.then(c=>c[n]||null)}</script><script src="precios.js"></script>
+<script>window.__cargando=true;window.__nube=new Promise(r=>window.__listo=v=>{window.__cargando=false;r(v)});setTimeout(()=>__listo({}),30000);window.claude={use:n=>__nube.then(c=>c[n]||null)}</script><script src="precios.js"></script>
 <script src="rapido.js"></script>
 <script src="promos.js"></script>
 <script src="img.js"></script>
@@ -844,7 +844,7 @@ ${bloque}
 <div class="card"><details id="en"><summary>Envío y mínimos</summary><p class="m">Son estimados: corregilos con lo que muestre cada súper. Primero envío, después mínimo.</p>${SUP.map(x=>`<div class="row"><span class="g">${x}</span><input type="number" data-t="e" data-k="${x}" id="e-${x}" value="${S.envio[x]||0}" aria-label="Envío ${x}"><input type="number" data-t="n" data-k="${x}" id="n-${x}" value="${S.minimo[x]||0}" aria-label="Mínimo ${x}"></div>`).join("")}<div class="row"><label class="g" for="um">Dividir solo si ahorro más de</label><input type="number" id="um" value="${S.umbral}"></div></details></div>
 ${S.listo?"":'<div class="act"><button class="p" data-a="empezar">Listo, armar mi primera semana</button></div>'}`}
 function draw(){if(!ready)return;recuerda();const abiertos=[...document.querySelectorAll("#app details")].map(d=>d.open),y=scrollY,v=S.listo?vista:"perfil";
- $("#app").innerHTML=(!ref?'<p class="m">Se guarda solo en este dispositivo.</p>':!saved?'<p class="m">No se pudo guardar.</p>':"")+{semana:vSemana,menu:vMenu,compra:vCompra,cocinar:vCocinar,perfil:vPerfil,elegir:vElegir}[v]();
+ $("#app").innerHTML=(!ref&&!window.__cargando?'<p class="m">Se guarda solo en este dispositivo.</p>':!saved?'<p class="m">No se pudo guardar.</p>':"")+{semana:vSemana,menu:vMenu,compra:vCompra,cocinar:vCocinar,perfil:vPerfil,elegir:vElegir}[v]();
  document.querySelectorAll("#app details").forEach((d,i)=>{if(abiertos[i]&&draw.v===v)d.open=true});draw.v=v;
  $("#nav").innerHTML=S.listo?[["semana","Semana"],["menu","Menú"],["compra","Compra"],["cocinar","Cocinar"]].map(([k,t])=>`<button data-a="ir" data-k="${k}" aria-pressed="${v===k}">${t}</button>`).join(""):"";$("#nav").hidden=!S.listo;scrollTo(0,y)}
 
@@ -968,6 +968,7 @@ function go(){if(!ready)try{const x=JSON.parse(localStorage.chg_coc);if(x&&Date.
 (async()=>{const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 use("sample").then(async s=>{sample=s;if(s)try{fotos=!!(await s.limits()).images}catch(e){}});
 use("comments").then(c=>comm=c);
+if(window.__nube){await null;local();go();BASE=JSON.stringify(S)}
 const db=await use("db");pdb=db;if(!db){local();return go()}const r=db.doc("casa/estado3");let first=true;
 r.onSnapshot(async x=>{if(busy)return;if(x.exists)carga(x.data().json);else if(first){local();try{const old=await db.doc("casa/estado2").get();if(old.exists&&!S.listo)hereda(old.data().json)}catch(e){}}ref=r;first=false;const f=document.activeElement;if(!ready||!(f&&/INPUT|TEXTAREA/.test(f.tagName)))go()},()=>{local();go()})})();
 
