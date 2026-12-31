@@ -1,7 +1,0 @@
-name: Prueba Coto
-on: {workflow_dispatch: {}, push: {paths: [".github/workflows/prueba.yml"]}}
-jobs:
-  p:
-    runs-on: ubuntu-latest
-    steps:
-      - run: curl -sS -o c.html -w "coto %{http_code} %{size_download} %{time_total}\n" -m 40 -A "Mozilla/5.0" "https://www.cotodigital.com.ar/sitios/cdigi/categoria?_dyn=leche&Ntt=leche&format=json" || true; head -c 300 c.html || true
