@@ -1,0 +1,65 @@
+// Versión instalable: cuenta de Google, datos compartidos, fotos (Gemini) y guardias del calendario.
+const V="https://www.gstatic.com/firebasejs/13.5.1/firebase-";
+const listo=v=>window.__listo(v);
+(async()=>{
+const [A,C,AU,F,AI]=await Promise.all(["app","app-check","auth","firestore","ai"].map(n=>import(V+n+".js")));
+const app=A.initializeApp({apiKey:"AIzaSyA6-T26xGjT-4jfXATPvuxhPf_3WJb7J7g",authDomain:"changuito-casa.firebaseapp.com",projectId:"changuito-casa",storageBucket:"changuito-casa.firebasestorage.app",messagingSenderId:"908683856359",appId:"1:908683856359:web:83fb999c77cfb21a61d542"});
+C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider("6LcEu1UuAAAAAJCOQEGC8PJDMD5hiJt7LKhfRiaw"),isTokenAutoRefreshEnabled:true});
+const auth=AU.getAuth(app);
+const fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+const prov=()=>{const p=new AU.GoogleAuthProvider();return p};
+
+// ---- fotos y recetas con Gemini (plan gratis)
+const ai=AI.getAI(app,{backend:new AI.GoogleAIBackend()});
+async function parte(f){const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");
+ c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+ return{inlineData:{mimeType:"image/jpeg",data:c.toDataURL("image/jpeg",.85).split(",")[1]}}}
+const sample={limits:async()=>({images:true}),json:async(texto,o={})=>{const partes=[texto,...await Promise.all((o.images||[]).map(parte))];let error;
+ for(const model of ["gemini-3.8-flash","gemini-3.5-flash-lite"])try{const r=await AI.getGenerativeModel(ai,{model,generationConfig:{responseMimeType:"application/json"}}).generateContent(partes);return JSON.parse(r.response.text())}catch(e){error=e;console.warn("Gemini",model,e.message)}
+ throw error}};
+
+// ---- guardias: lee el calendario solo cuando tocan el botón
+async function fichaCal(){try{const g=JSON.parse(sessionStorage.chg_cal);if(Date.now()-g.t<50*6e4)return g.k}catch(e){}
+ if(!navigator.userActivation?.isActive)throw new Error("sin toque");
+ const p=prov();p.addScope("https://www.googleapis.com/auth/calendar.events.readonly");if(auth.currentUser)p.setCustomParameters({login_hint:auth.currentUser.email});
+ const r=await AU.signInWithPopup(auth,p),k=AU.GoogleAuthProvider.credentialFromResult(r).accessToken;sessionStorage.chg_cal=JSON.stringify({k,t:Date.now()});return k}
+const mcp={callTool:async(_s,_t,a)=>{const k=await fichaCal(),q=new URLSearchParams({timeMin:a.startTime+"-03:00",timeMax:a.endTime+"-03:00",q:a.fullText,maxResults:"100",singleEvents:"true",orderBy:"startTime"});
+ const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?"+q,{headers:{Authorization:"Bearer "+k}});
+ if(!r.ok){sessionStorage.removeItem("chg_cal");throw new Error("calendario "+r.status)}return{payload:{events:(await r.json()).items||[]}}}};
+
+// ---- datos: un documento por casa (casas/{dueño}), con los campos estado3, extras, marcas y pedido
+let ref=null,datos={},hay=false;const oyentes=new Set();
+const tope=p=>Promise.race([p,new Promise(r=>setTimeout(r,4000))]);
+function base(){const corto=ruta=>ruta.split("/");
+ return{doc:ruta=>{const[col,id]=corto(ruta),campo=col==="casa"?new F.FieldPath(id):new F.FieldPath(col,id),lee=()=>{const v=col==="casa"?datos[id]:datos[col]?.[id];return{exists:v!=null,data:()=>col==="casa"?{json:v}:v}};
+   return{get:async()=>lee(),set:o=>tope(F.updateDoc(ref,campo,col==="casa"?o.json:o)),delete:()=>tope(F.updateDoc(ref,campo,F.deleteField())),
+    onSnapshot:ok=>{let antes;const f=()=>{const x=lee(),j=JSON.stringify(x.exists?x.data():null);if(j!==antes){antes=j;ok(x)}};oyentes.add(f);if(hay)f()}}},
+  collection:col=>({onSnapshot:ok=>{let antes;const f=()=>{const m=datos[col]||{},j=JSON.stringify(m);if(j!==antes){antes=j;ok({docs:Object.values(m).map(v=>({data:()=>v}))})}};oyentes.add(f);if(hay)f()}})}}
+async function abrir(u){const mia=F.doc(fs,"casas",u.uid);ref=mia;
+ try{const q=await F.getDocs(F.query(F.collection(fs,"casas"),F.where("invitados","array-contains",u.email)));
+  const otra=q.docs.find(d=>d.id!==u.uid);
+  if(otra){const k="chg_casa_"+otra.id;if(!localStorage[k])localStorage[k]=confirm((otra.data().dueno||"Alguien")+" te compartió su casa. ¿Usar esa lista y ese menú?")?"si":"no";if(localStorage[k]==="si")ref=otra.ref}}catch(e){console.warn("invitación",e.message)}
+ let x;try{x=await F.getDoc(ref)}catch(e){x=null}
+ if(!x)return null;
+ if(!x.exists()){let extras={};try{extras=JSON.parse(localStorage.chg_ex)||{}}catch(e){}await F.setDoc(ref,{dueno:u.email,invitados:[],extras});x=await F.getDoc(ref)}
+ datos=x.data();hay=true;
+ F.onSnapshot(ref,s=>{if(!s.exists())return;datos=s.data();oyentes.forEach(f=>f())},e=>console.warn("sin acceso",e.message));
+ return base()}
+
+const usuario=await new Promise(r=>{const fin=AU.onAuthStateChanged(auth,u=>{fin();r(u)})});
+let db=null;if(usuario)try{db=await abrir(usuario)}catch(e){console.warn("nube",e.message)}
+listo({db,sample,mcp});
+
+// ---- pantalla: botón de entrada y tarjeta de la cuenta
+const entrar=()=>AU.signInWithPopup(auth,prov()).then(()=>location.reload()).catch(e=>{if(!/popup-closed|cancelled/.test(e.code||""))alert("No se pudo entrar: "+(e.code||e.message))});
+const boton='<button class="p ancho" data-nube="entrar" style="margin:8px 0 14px">Entrar con Google</button>';
+const vP=vPerfil;vPerfil=()=>{if(!usuario)return vP();const mia=ref?.id===usuario.uid,inv=datos.invitados||[];
+ return vP()+`<div class="card"><p style="padding-top:12px"><b>Tu cuenta</b></p><p class="m">${esc(usuario.email)}${mia?"":" · usando la casa de "+esc(datos.dueno||"otra persona")}</p>${mia?`${inv.map(m=>`<div class="row"><div class="g">${esc(m)}</div><button data-nube="quitar" data-m="${esc(m)}">Quitar</button></div>`).join("")}<p class="m">Compartir la casa con (su Gmail)</p><div class="act"><input type="email" id="invmail" class="g" placeholder="nombre@gmail.com"><button data-nube="invitar">Invitar</button></div>`:""}<div class="act"><button data-nube="salir">Cerrar sesión</button></div></div>`};
+const dr=draw;draw=()=>{dr();if(ready&&!usuario&&$("#app")&&!$("#app [data-nube=entrar]")&&!(cocina&&paso>=0))$("#app").insertAdjacentHTML("afterbegin",boton)};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-nube]");if(!b)return;const a=b.dataset.nube;
+ if(a==="entrar")return entrar();
+ if(a==="salir"){await AU.signOut(auth);for(const k of ["chg3","chg2","chg_ex","chg_coc"])localStorage.removeItem(k);sessionStorage.clear();return location.reload()}
+ const m=(a==="quitar"?b.dataset.m:$("#invmail").value.trim().toLowerCase());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return;
+ await tope(F.updateDoc(ref,{invitados:a==="quitar"?F.arrayRemove(m):F.arrayUnion(m)}));setTimeout(draw,300)});
+if(ready)draw();
+})().catch(e=>{console.warn("nube",e.message);listo({})});

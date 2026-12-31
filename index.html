@@ -75,7 +75,7 @@ body .nof{display:grid;place-items:center;background:var(--hi)}body .ph.nof,body
 .tres .izq{background:#2A1E2D}.tres .izq .hi-img.nof{background:#2A1E2D;font-size:90px}.tres .bajo .timer-g{width:auto;padding:0 22px}
 @media (min-width:900px) and (orientation:landscape){body .cartel{float:left;width:46%;margin:0 28px 16px 0}body .cartel .hi-img{height:60vh;border-radius:20px}body span.cartel-sin{background:var(--card);border-radius:20px}.cartel .velo{display:none}.sobre{margin-top:0;padding-top:20px;overflow:hidden}.sobre h1{font-size:40px}.sobre~h2{clear:both}}
 </style></head><body><main id="app"><h1>Changuito</h1><p class="m">Cargando…</p></main><nav id="nav"></nav><dialog id="dlg"></dialog>
-<script src="precios.js"></script>
+<script>window.__nube=new Promise(r=>window.__listo=r);setTimeout(()=>__listo({}),10000);window.claude={use:n=>__nube.then(c=>c[n]||null)}</script><script src="precios.js"></script>
 <script src="rapido.js"></script>
 <script src="promos.js"></script>
 <script src="img.js"></script>
@@ -868,7 +868,7 @@ function swap(w,i,k){const d=S.semanas[w][i],c=rec(d.r);const f={any:()=>1,fast:
 
 // ---- sumar receta con Claude
 function sumar(){if(!sample)return show("<h2>Sumar receta</h2><p>Esta función necesita la app abierta dentro de Claude.</p>");
- show(`<h2>Sumar receta</h2><p class="m">Pegá el texto, subí una foto, o pedí algo: “un curry fácil”. Un link solo no sirve. Usa tu límite de Claude.</p><textarea id="pedido" rows="5"></textarea>${fotos?'<p class="m">Foto o captura</p><input type="file" id="foto" accept="image/*">':""}<div class="act"><button class="p" data-a="crear">Armar receta</button></div><p class="m" id="estado" aria-live="polite"></p>`)}
+ show(`<h2>Sumar receta</h2><p class="m">Pegá el texto, subí una foto, o pedí algo: “un curry fácil”. Un link solo no sirve.</p><textarea id="pedido" rows="5"></textarea>${fotos?'<p class="m">Foto o captura</p><input type="file" id="foto" accept="image/*">':""}<div class="act"><button class="p" data-a="crear">Armar receta</button></div><p class="m" id="estado" aria-live="polite"></p>`)}
 async function crear(b){const txt=$("#pedido").value.trim(),f=$("#foto")?.files?.[0];if(!txt&&!f){$("#estado").textContent="Escribí algo o subí una foto.";return}if(pensando)return;pensando=true;b.disabled=true;$("#estado").textContent="Armando la receta…";
  const claves=Object.entries(I).map(([k,v])=>`${k}=${v[0]} (${v[1]})`).join("; ");
  const prompt=`Armá UNA receta de cena para alguien que casi no cocina, en español rioplatense. Si el pedido o la foto trae una receta, escribí los pasos con tus palabras. No comen: ${S.nocomo||"nada en particular"}.\nPedido: ${txt||"(ver foto)"}\nIngredientes conocidos (usá estas claves cuando sirvan): ${claves}\nDevolvé solo JSON: {"nombre":"","minutos":30,"nivel":1,"estilo":"arg|ita|asia|mex|arabe","veg":false,"ingredientes":[{"clave":"clave conocida o vacía","nombre":"","cantidad_por_persona":100,"unidad":"g|ml|u","canal":"s|v|c"}],"condimentos":["clave"],"pasos":[{"texto":"","senal":"cómo darse cuenta de que está","minutos":0}]}`;
@@ -1253,7 +1253,7 @@ async function traerGuardias(avisar){const mcp=window.claude?.use?await window.c
   S.calAuto=iso(hoy());
   if(f.length){S.guardias=[...S.guardias.filter(x=>x<iso(d0)||x>=iso(d1)),...f].sort();prepararGuardias();calMsg=`Traje ${f.length} guardias de tu calendario.`}else calMsg="No encontré eventos «Guardia» en las próximas 4 semanas. No cambié nada.";
   save()}
- catch(e){if(avisar){calMsg="No pude leer el calendario. Revisá que Google Calendar esté conectado y volvé a probar.";draw()}}}
+ catch(e){if(avisar){calMsg="No pude leer el calendario. Entrá con tu cuenta de Google, aceptá el permiso de calendario y volvé a probar.";draw()}}}
 let calHecho=false;
 
 // ---- almuerzos como guía, guardias y avisos sobre el menú
@@ -1433,4 +1433,4 @@ const vCompra5=vCompra;vCompra=()=>{const f=RAP.fecha||PX.promos,d=diasDe(f),h=v
  return h.replace('<div class="total">',txt+'<div class="total">')};
 document.addEventListener("click",e=>{const b=e.target.closest('[data-a="b_actu"]');if(b)copy("Actualizá lo que compramos en Changuito",b)});
 if(ready)draw();
-</script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
+</script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script><script type="module" src="nube.js"></script></body></html>
