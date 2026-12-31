@@ -1,0 +1,1 @@
+{"name": "Changuito", "short_name": "Changuito", "lang": "es-AR", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1E1420", "theme_color": "#1E1420", "icons": [{"src": "icono192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icono512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}
