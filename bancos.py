@@ -78,7 +78,7 @@ def leer(sup,bloque,sinfecha_ok):
     online=bool(re.search(r"ONLINE|ON LINE|(CARREFOUR|JUMBO|DISCO|VEA)\.COM\.AR|APP DE CARREFOUR|DIAONLINE|MASONLINE",sinneg)) and not re.search(r"(NO VALID\w*|NO APLICA)( PARA| EN)?( COMPRAS)? (ONLINE|CARREFOUR\.COM)",sinneg)
     if re.search(r"NFC|SIN CONTACTO|MANERA PRESENCIAL|PAGO CLAVE DNI",t): online=False
     lt=limpiar(t); tope=re.search(r"TOPE[^$.]{0,60}\$ ?([\d.]+)",lt); mn=re.search(r"(?:SUPERIORES?|MINIM\w+)[^$]{0,30}\$ ?([\d.]+)",lt)
-    if tope is None and "TOPE" in t and not re.search(r"SIN TOPE",t): return []
+    rev="no dice claro el tope" if tope is None and "TOPE" in t and not re.search(r"SIN TOPE",t) else ""
     det=("sin contacto" if "NFC" in t or "SIN CONTACTO" in t else "")
     if re.search(r"DEBITO",util) and not re.search(r"CREDITO",util): det+=" débito"
     elif re.search(r"CREDITO",util) and not re.search(r"DEBITO|DINERO EN CUENTA|CUENTA DIGITAL",util): det+=" crédito"
@@ -88,7 +88,7 @@ def leer(sup,bloque,sinfecha_ok):
     for m in ms:
         for d in ds:
             out.append({"medio":m,"sup":sup,"dia":d,"pct":int(p[1]),"tope":plata(tope[1]) if tope else 0,"min":plata(mn[1]) if mn else 0,
-              "online":online,"desde":str(desde) if desde else "","hasta":str(hasta),"nota":" ".join((det.strip(),nota)).strip(),"url":U[sup]})
+              "online":online,"desde":str(desde) if desde else "","hasta":str(hasta),"nota":" ".join((det.strip(),nota)).strip(),"url":U[sup],**({"revisar":rev} if rev else {})})
     return out
 def bloques(sup,texto):
     L=[l.strip() for l in texto.split("\n") if l.strip() and not re.fullmatch(D+"|POR DIA|POR BANCO.*",plano(l.strip()))]
@@ -145,8 +145,8 @@ def main():
     # si la misma promo aparece dos veces gana la que tiene fecha y la condición más exigente
     lista.sort(key=lambda p:("sin vencimiento" in p["nota"],-p["min"],p["tope"] or 1e12))
     unicas={}
-    for p in lista: unicas.setdefault((p["medio"],p["sup"],p["dia"],p["pct"],p["online"]),p)
-    out={"fecha":HOY.strftime("%d/%m/%Y"),"auto":True,"fallas":fallas,"lista":list(unicas.values())}
+    for p in lista: unicas.setdefault((p["medio"],p["sup"],p["dia"],p["pct"],p["online"],"revisar" in p),p)
+    out={"fecha":HOY.strftime("%d/%m/%Y"),"auto":True,"fallas":fallas,"lista":[p for p in unicas.values() if "revisar" not in p],"dudosas":[p for k,p in unicas.items() if "revisar" in p and k[:-1]+(False,) not in unicas]}
     if len(fallas)==len(U): sys.exit("no se pudo leer ninguna página")
     open("promos.js","w",encoding="utf-8").write("window.PROMOS="+json.dumps(out,ensure_ascii=False)+";\n")
     print("total",len(unicas),"fallas",fallas)

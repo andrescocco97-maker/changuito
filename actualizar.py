@@ -20,6 +20,20 @@ with ThreadPoolExecutor(8) as ex: res=dict(zip(jobs,ex.map(total,jobs)))
 mal=sum(t=="err" for t in res.values())
 print("consultas",len(jobs),"sin respuesta",mal)
 if mal>len(jobs)*.3: raise SystemExit("Los súper no respondieron: no toco nada")
+# hasta cuántas unidades vale cada promo: pruebo con 8, 12 y 24
+def limite(j):
+    e,s=j;t=res[(e,s,1)];qs={k:res[(e,s,k)] for k in (2,3,4) if isinstance(res.get((e,s,k)),int) and res[(e,s,k)]<k*t*0.9}
+    u=max((k*t-x)/k for k,x in qs.items());cap=max(qs)
+    for n in (8,12,24):
+        x=total((e,s,n))
+        if not isinstance(x,int): return cap
+        ah=n*t-x
+        if ah<u*n*0.85: return max(min(qs),min(n,int(ah/u+0.2)))
+        cap=n
+    return cap
+cp=[(e,s) for e,v in prods.items() for s in v["i"] if isinstance(res.get((e,s,1)),int) and any(isinstance(res.get((e,s,k)),int) and res[(e,s,k)]<k*res[(e,s,1)]*0.9 for k in (2,3,4))]
+with ThreadPoolExecutor(8) as ex: caps=dict(zip(cp,ex.map(limite,cp)))
+print("promos",len(cp),"con tope menor a 24:",sum(c<24 for c in caps.values()))
 V={}
 for e,v in prods.items():
     r={"p":{},"q":{}}
@@ -28,6 +42,8 @@ for e,v in prods.items():
         if t=="err": continue
         r["p"][s]=t
         if t: r["q"][s]={q:res[(e,s,q)] for q in (2,3,4) if isinstance(res.get((e,s,q)),int) and res[(e,s,q)]<q*t*0.9}
+    c={s:caps[(e,s)] for s in v["i"] if (e,s) in caps}
+    if c: r["c"]=c
     if r["p"]:V[e]=r
 f=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M")
 open("rapido.js","w").write("window.RAPIDO="+json.dumps({"fecha":f,"v":V},ensure_ascii=False,separators=(",",":"))+";")
