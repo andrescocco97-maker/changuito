@@ -44,7 +44,7 @@ async function abrir(u){ref=F.doc(fs,"casas",localStorage.chg_casa_sel||u.uid);
  let x;try{x=await F.getDocFromCache(ref)}catch(e){}
  if(!x?.exists())try{x=await F.getDoc(ref)}catch(e){x=null;if(localStorage.chg_casa_sel){localStorage.removeItem("chg_casa_sel");location.reload()}}
  if(!x)return null;
- if(!x.exists()){let extras={};try{extras=JSON.parse(localStorage.chg_ex)||{}}catch(e){}await F.setDoc(ref,{dueno:u.email,invitados:[],extras});x=await F.getDoc(ref)}
+ if(!x.exists()){let extras={};try{extras=JSON.parse(localStorage.chg_ex)||{}}catch(e){}let fotos={};try{fotos=JSON.parse(localStorage.chg_fot)||{}}catch(e){}await F.setDoc(ref,{dueno:u.email,invitados:[],extras,fotos});x=await F.getDoc(ref)}
  datos=x.data();hay=true;
  F.onSnapshot(ref,s=>{if(!s.exists())return;datos=s.data();oyentes.forEach(f=>f())},e=>{console.warn("sin acceso",e.message);if(localStorage.chg_casa_sel){localStorage.removeItem("chg_casa_sel");location.reload()}});
  invitacion(u);return base()}
@@ -61,7 +61,7 @@ const vP=vPerfil;vPerfil=()=>{if(!usuario)return vP();const mia=ref?.id===usuari
 const dr=draw;draw=()=>{dr();if(ready&&!usuario&&$("#app")&&!$("#app [data-nube=entrar]")&&!(cocina&&paso>=0))$("#app").insertAdjacentHTML("afterbegin",boton)};
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-nube]");if(!b)return;const a=b.dataset.nube;
  if(a==="entrar")return entrar();
- if(a==="salir"){await AU.signOut(auth);for(const k of ["chg3","chg2","chg_ex","chg_coc","chg_casa_sel"])localStorage.removeItem(k);sessionStorage.clear();return location.reload()}
+ if(a==="salir"){await AU.signOut(auth);for(const k of ["chg3","chg2","chg_ex","chg_fot","chg_coc","chg_casa_sel"])localStorage.removeItem(k);sessionStorage.clear();return location.reload()}
  const m=(a==="quitar"?b.dataset.m:$("#invmail").value.trim().toLowerCase());if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return;
  await tope(F.updateDoc(ref,{invitados:a==="quitar"?F.arrayRemove(m):F.arrayUnion(m)}));setTimeout(draw,300)});
 if(ready)draw();
