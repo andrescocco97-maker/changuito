@@ -42,21 +42,28 @@ def mira(j):
 if __name__=="__main__":
     t=zipfile.ZipFile(io.BytesIO(curl("https://download.geonames.org/export/zip/AR.zip"))).read("AR.txt").decode()
     L={}
+    t=t.rstrip("\n")+"\n"+"\n".join("AR\t%s\t%s\tBuenos Aires"%x+"\t"*6+y+"\t4" for x,y in ((("7165","VILLA GESELL"),"-37.26\t-56.97"),(("1778","CIUDAD EVITA"),"-34.72\t-58.53")))
+    N={};F=collections.Counter((f[1],f[9],f[10]) for f in (r.split("\t") for r in t.splitlines()))
     # una entrada por código postal y zona de 10 km, con el nombre más claro
     for r in t.splitlines():
         f=r.split("\t")
         if re.search("ESTAFETA|\\bEST\\.",f[2]):continue
-        n=re.sub(r"\s*\(.*","",f[2]).title();k=(f[1],round(float(f[9]),1),round(float(f[10]),1));v=(-int(f[11] or 0),f[2].startswith("BARRIO"),len(n),n,f[3],round(float(f[9]),2),round(float(f[10]),2))
+        n=re.sub(r"\s*\(.*","",f[2]).title();k=(f[1],round(float(f[9]),1),round(float(f[10]),1));v=(-F[(f[1],f[9],f[10])],-int(f[11] or 0),f[2].startswith("BARRIO"),len(n),n,f[3],round(float(f[9]),2),round(float(f[10]),2))
+        N.setdefault(k,set()).add(n)
         if k not in L or v<L[k]:L[k]=v
-    L={(k[0],v[5],v[6]):[v[3],v[4]] for k,v in L.items()}
+    # las demás localidades de esa zona van detrás del nombre, para poder buscarlas
+    L={(k[0],v[6],v[7]):["|".join([v[4],*sorted(x for x in N[k] if x!=v[4] and not x.startswith("Barrio"))]),v[5]] for k,v in L.items()}
     L=[(k,v) for k,v in L.items()];print("lugares",len(L))
-    if len(sys.argv)>1 and sys.argv[1]!="contar":L=[x for x in L if x[0][0] in sys.argv[1].split(",")]
+    if len(sys.argv)>1 and sys.argv[1] not in ("contar","reusar"):L=[x for x in L if x[0][0] in sys.argv[1].split(",")]
     if len(sys.argv)>1 and sys.argv[1]=="contar":print(len(L),len({k[0] for k,_ in L}));sys.exit()
     jobs={}
     for (cp,la,lo),_ in L:
         for s in H:jobs[(s,cp,None if s not in CEN else (lo,la))]=0
     J=list(jobs);print("consultas",len(J))
-    with ThreadPoolExecutor(20) as e:R=dict(zip(J,e.map(mira,[(s,c,list(g) if g else None) for s,c,g in J])))
+    YA=json.load(open("/tmp/ya.json")) if sys.argv[1:]==["reusar"] else {}
+    M=[j for j in J if str(j) not in YA];print("a preguntar",len(M))
+    with ThreadPoolExecutor(20) as e:R=dict(zip(M,e.map(mira,[(s,c,list(g) if g else None) for s,c,g in M])))
+    R.update({j:YA[str(j)] for j in J if str(j) in YA})
     print("sin respuesta",sum(v is None for v in R.values()),{s:sum(bool(v) for (q,_,_),v in R.items() if q==s) for s in H})
     if sum(v is None for v in R.values())>len(J)*.1:raise SystemExit("No respondieron: no toco nada")
     S=sorted({v for v in R.values() if v});out=[]
@@ -68,4 +75,4 @@ if __name__=="__main__":
     json.dump(out,open("/tmp/cob.json","w"),ensure_ascii=False)
     PR=sorted({o[4] for o in out})
     for o in out:o[4]=PR.index(o[4])
-    open("cobertura.js" if len(sys.argv)<2 else "/tmp/cobertura.js","w").write("window.COBERTURA="+json.dumps({"s":list(H),"suc":S,"prov":PR,"l":out},ensure_ascii=False,separators=(",",":"))+";")
+    open("cobertura.js" if len(sys.argv)<2 or sys.argv[1]=="reusar" else "/tmp/cobertura.js","w").write("window.COBERTURA="+json.dumps({"s":list(H),"suc":S,"prov":PR,"l":out},ensure_ascii=False,separators=(",",":"))+";")
