@@ -790,7 +790,7 @@ function alDia(){let c=false;(S.semanas[0]||[]).forEach((d,i)=>{if(fecha(0,i)<ho
 function necesidad(semanas){const n={},basicos=new Set();const t=semanas.flat();for(const[ni,d]of t.entries()){const por=porciones(t,ni);const r=por>0&&fecha(0,ni)>=hoy()&&d.r&&!d.hecha&&d.tipo!=="libre"&&d.tipo!=="pedir"&&d.tipo!=="sobras"&&rec(d.r);if(!r)continue;for(const[k,v]of ings(r))n[k]=(n[k]||0)+v*por;for(const k of(r[7]||"").split(" ").filter(Boolean))if(I[k])BASICOS.includes(k)?basicos.add(k):n[k]=(n[k]||0)}return{n,basicos:[...basicos]}}
 const vedado=k=>terminos().some(t=>usa(["",I[k][0],0,0,"",k+":1","",""],t));
 function vetar(id){S.puntos[id]=-1;for(const x in S.regla)if(S.regla[x].r===id)delete S.regla[x];const s0=sem;S.semanas.forEach((sm,n)=>sm.forEach((x,j)=>{if(x.r===id&&!x.hecha&&fecha(n,j)>hoy()){sem=n;x.r="";x.tipo="auto";x.fijo=false;x.r=elegir(sm,j)||""}}));sem=s0}
-function lista(conTodo){const mes=S.frec==="mes",todo=necesidad(S.semanas.slice(0,mes?4:1)).n,fres=necesidad([hasta(S.semanas.flat(),mes?hastaEntrega(1):7)]).n,verd=necesidad([hasta(S.semanas.flat(),7)]).n;const out=[];
+function lista(conTodo){const mes=S.frec==="mes",hs=hastaEntrega(0)+7,todo=necesidad(mes?S.semanas:[hasta(S.semanas.flat(),hs)]).n,fres=necesidad([hasta(S.semanas.flat(),mes?hastaEntrega(1):hs)]).n,verd=necesidad([hasta(S.semanas.flat(),hoyIdx()+7)]).n;const out=[];
  const semanas=k=>mes?(FRESCOS.includes(k)?2:4):1;
  for(const[k,packs]of Object.entries(S.fijos)){if(!packs||(!conTodo&&S.tengo[k])||vedado(k))continue;const dias=S.ultima[k]?(hoy()-new Date(S.ultima[k]+"T12:00"))/864e5:999;if(dias<(SEMANAL.includes(k)?(mes?12:5):26))continue;const n=SEMANAL.includes(k)?packs*semanas(k):packs;out.push({k,packs:n,falta:0,c:"s"})}
  for(const k of new Set([...Object.keys(todo),...Object.keys(S.falta).filter(k=>S.falta[k])])){if(!I[k]||(!conTodo&&S.tengo[k])||out.some(o=>o.k===k))continue;const c=I[k][2];const v=(c!=="s"?verd:FRESCOS.includes(k)?fres:todo)[k];if(v===undefined&&!S.falta[k])continue;const f=v?v-(S.stock[k]||0):((S.stock[k]||0)>0&&!S.falta[k]?0:1);if(f>0.01)out.push({k,falta:v?f:0,c})}
@@ -1002,7 +1002,7 @@ case"mandar":mandar(b);break;
 case"copiar":copy("Armá los carritos sin pagar, con exactamente estos productos:\n"+JSON.stringify(pedido()),b);break;
 case"medio":S.medios=S.medios.includes(k)?S.medios.filter(x=>x!==k):[...S.medios,k];save();break;
 case"llego":show(`<p>Sumo lo del súper a lo que hay en casa.</p><div class="act"><button class="p" data-a="llego2">Sí, llegó todo</button></div>`);break;
-case"llego2":for(const y of optimizar().plan.por.flatMap(p=>p.l)){S.stock[y.x.k]=(S.stock[y.x.k]||0)+y.n*y.v.s;delete S.falta[y.x.k];if(y.x.packs)S.ultima[y.x.k]=iso(hoy())}marcarComprado();cerrar();save();break;
+case"llego2":for(const y of optimizar().plan.por.flatMap(p=>p.l)){S.stock[y.x.k]=(S.stock[y.x.k]||0)+y.n*y.v.s;delete S.falta[y.x.k];if(y.x.packs||y.x.min)S.ultima[y.x.k]=iso(hoy())}marcarComprado();cerrar();save();break;
 case"addpromo":{const pct=+$("#pp").value;if(!(pct>0&&pct<=100))return show("<p>Poné el porcentaje de descuento.</p>");S.promos.push({sup:$("#ps").value,dia:+$("#pd").value,pct,tope:+$("#pt").value||0,min:+$("#pm").value||0});save();break}
 case"delpromo":S.promos.splice(i,1);save();break;
 }});
@@ -1404,7 +1404,7 @@ function nombrePromo(v,b){const p=v.p[b.s];for(let j=1;j<b.k;j++)if(Math.abs(b.t
 const promoMin=v=>Object.keys(v.p).map(s=>mejorPromo(v,s)).filter(Boolean).sort((a,b)=>a.u-b.u)[0];
 const conviene=v=>Math.min(minP(v),promoMin(v)?.u??Infinity);
 mejor=(x,sup)=>{let best=null,l=sirven(x.k);if(S.super===sup&&!S.prod[x.k]&&!S.marca[x.k]&&!l.some(([,v])=>v.p[sup]!=null))l=visibles(x.k,tipoDe(x.k));
- for(const[ean,v]of l){const p=v.p[sup];if(p==null)continue;const fijo=S.cant[x.k];let n=fijo??((x.packs||Math.max(1,Math.ceil(x.falta/v.s)))+(x.mas||0)),t=costo(v,sup,n),sumo=0;
+ for(const[ean,v]of l){const p=v.p[sup];if(p==null)continue;const fijo=S.cant[x.k];let n=fijo??((x.packs||Math.max(x.min||1,Math.ceil(x.falta/v.s)))+(x.mas||0)),t=costo(v,sup,n),sumo=0;
   const b=mejorPromo(v,sup);
   // si no se echa a perder y la unidad sale 25% menos o más, llevo las que pide la promo
   if(S.promoMas!==false&&fijo==null&&!PERECE.has(x.k)&&b&&n<b.k&&b.u<=p*.755){sumo=b.k-n;n=b.k;t=costo(v,sup,n)}
@@ -1541,11 +1541,11 @@ function rapido(){const i=hoyIdx(),t=S.semanas.flat(),en=new Set(t.slice(i,i+7).
  show(`<h2>Algo más rápido</h2><p class="m">Primero lo que menos compra pide, según lo que cargaste.</p>${l.map(({r,f})=>`<button class="f" data-a="n_usar" data-k="${r[0]}">${foto(r[0],"cf")}<span class="g"><b>${esc(r[1])}</b><small>${r[2]} min · ${f.length?"fijate si tenés "+esc(f.slice(0,4).map(k=>nombreIng(k).toLowerCase()).join(", "))+(f.length>4?"…":""):"tenés todo"}</small></span></button>`).join("")}`)}
 
 // ---- Semana
-const filaDia=(n,acc)=>{const t=S.semanas.flat(),d=t[n],por=porciones(t,n),g=esG(n),r=!(g&&!por)&&d.r&&rec(d.r),w=Math.floor(n/7),i=n%7,at=`data-w="${w}" data-i="${i}"`;
+let filaDia=(n,acc)=>{const t=S.semanas.flat(),d=t[n],por=porciones(t,n),g=esG(n),r=!(g&&!por)&&d.r&&rec(d.r),w=Math.floor(n/7),i=n%7,at=`data-w="${w}" data-i="${i}"`;
  const det=r?(d.hecha?"Hecha":`${r[2]} min${por!==S.personas?` · ${por} porc.`:""}${g?" · guardia":""}`):"";
  return`<div class="f ${d.hecha||fecha(0,n)<hoy()?"done":""}"><button class="fb" data-a="n_dia" data-i="${n}">${r?foto(d.r,"cf"):`<span class="cf lib"></span>`}<span class="g"><small class="d">${diaLargo(n)}</small><b>${g&&!por?"Guardia":nombreDia(d)}</b>${det?`<small>${det}</small>`:""}${extraDia(d,n)}</span></button>${acc&&r&&!d.hecha?`<button class="ico" data-a="n_otro" ${at} aria-label="Cambiar ${esc(r[1])}">${ic("cam",20)}</button>`:""}</div>`};
 vMenu=()=>{const c=cuenta(S.semanas[sem]),falta=[c.pez<1?"pescado":"",c.leg<1?"legumbres":"",c.verd<Math.ceil(c.n*.5)?"más verdura":""].filter(Boolean);
- return cab("Semana")+`<div class="seg">${[0,1,2,3].map(w=>`<button data-a="sem" data-k="w" data-v="${w}" aria-pressed="${sem===w}">${w?fecha(w,0).getDate()+"/"+(fecha(w,0).getMonth()+1):"Esta"}</button>`).join("")}</div><div>${[0,1,2,3,4,5,6].map(i=>filaDia(sem*7+i,true)).join("")}</div>
+ return cab("Semana")+vacHtml()+`<div class="seg">${[0,1,2,3].map(w=>`<button data-a="sem" data-k="w" data-v="${w}" aria-pressed="${sem===w}">${w?fecha(w,0).getDate()+"/"+(fecha(w,0).getMonth()+1):"Esta"}</button>`).join("")}</div><div>${[0,1,2,3,4,5,6].filter(i=>sem||i>=hoyIdx()).map(i=>filaDia(sem*7+i,true)).join("")}</div>${!sem&&hoyIdx()?`<details class="mas"><summary>Días que ya pasaron</summary>${[0,1,2,3,4,5,6].filter(i=>i<hoyIdx()).map(i=>filaDia(i,false)).join("")}</details>`:""}
 <p class="nota">${falta.length?`Le falta ${falta.join(" y ")}.`:"Semana equilibrada."}</p><div class="fija"><button class="p" data-a="n_armar">Armar los próximos 7 días</button></div>`};
 dialogoDia=(w,i)=>{const d=S.semanas[w][i],n=w*7+i,t=S.semanas.flat(),r=d.r&&rec(d.r),at=`data-w="${w}" data-i="${i}"`,b=(a,x,e="")=>`<button data-a="${a}" ${at} ${e}>${x}</button>`,id=todas().filter(r=>permitido(r)&&tags(r).includes("planb")),ay=t[n-1]?.r&&rec(t[n-1].r),por=porciones(t,n);
  show(`<h2>${diaLargo(n)}</h2>${r?`<div class="f">${foto(d.r,"cf")}<div class="g"><b>${esc(r[1])}</b><small>${r[2]} min · ${por||d.p} ${por===1?"porción":"porciones"}</small></div></div>${d.hecha?estrellas(d.r):""}<div class="dos">${d.hecha?b("nohicimos","No la hicimos"):b("cocinar","Ver receta",`class="p" data-k="${d.r}" data-p="${por||d.p}"`)+b("swap","Otro plato",'data-k="any"')}</div>`:`<p>${nombreDia(d)}</p>`}
@@ -1559,9 +1559,9 @@ ${r&&!d.hecha?`<div class="act chico">${b("hecha","Ya la hicimos")}${b("veto","N
 const pasosBar=n=>`<div class="pas"><button data-a="n_volver" aria-label="Volver">${ic("atr")}</button>${[1,2,3].map(x=>`<i class="${n>=x?"x":""}"></i>`).join("")}<small>${n} de 3</small></div>`;
 const pie=(a,t,e="")=>`<div class="fija"><button class="p" data-a="${a}" ${e}>${t}</button></div>`;
 const SECOS=["aceite","arroz","fideos","cafe","yerba","azucar","harina","polenta","lentejas","salsa","mayo","queso"];
-var vArmar=function(){if(PASO===1){const h=hoyIdx();return pasosBar(1)+cab("¿Qué comemos?")+`<p class="su">Cambiá lo que no quieras.</p><div>${[0,1,2,3,4,5,6].map(j=>filaDia(h+j,true)).join("")}</div><h3>¿Qué días están todo el día en casa?</h3><div class="chips">${[0,1,2,3,4,5,6].map(j=>chip("e_todo","i",h+j,corta(fecha(0,h+j)),S.semanas.flat()[h+j]?.dia)).join("")}</div><p class="m">Esos días también planeo el almuerzo.</p>${linea("elegirfotos","Elegir con fotos")}${linea("n_otra","Proponeme otra semana","","","cam")}${linea("ir","Ganas, tiempo y guardias","",'data-k="semana"')}`+pie("n_paso","Seguir",'data-v="2"')}
- if(PASO===2){const l=lista(true).filter(x=>x.c==="s"),pr=l.filter(x=>S.tengo[x.k]||S.ultima[x.k]||SECOS.includes(x.k)||S.fijos[x.k]),ot=l.filter(x=>!pr.includes(x)),f=x=>{const s=!!S.tengo[x.k];return`<button class="f ${s?"no":""}" data-a="c_ck" data-k="${x.k}" aria-pressed="${s}">${pimg(x.k)}<span class="g"><b>${esc(I[x.k][0])}</b><small>${s?"Ya tengo":"Se compra"}</small></span><span class="tk">${s?ic("ok",18):""}</span></button>`};
-  return pasosBar(2)+cab("¿Qué ya tenés?")+`<p class="su">Tocalo y no se compra.</p><div class="lst">${pr.map(f).join("")||"<p>No hay nada para revisar.</p>"}</div>${ot.length?`<details class="mas"><summary>Ver el resto (${ot.length})</summary><div class="lst">${ot.map(f).join("")}</div></details>`:""}`+pie("n_paso","Seguir",'data-v="3"')}
+var vArmar=function(){if(PASO===1){const h=hoyIdx();return pasosBar(1)+cab("¿Qué comemos?")+`<p class="su">Cambiá lo que no quieras, o seguí.</p>${vacHtml()}<div>${[0,1,2,3,4,5,6].map(j=>filaDia(h+j,true)).join("")}</div>${linea("elegirfotos","Elegir con fotos")}${linea("n_otra","Proponeme otra semana","","","cam")}${linea("ir","Ganas, tiempo y guardias","",'data-k="semana"')}`+pie("n_paso","Seguir",'data-v="2"')}
+ if(PASO===2){const l=lista(true),pr=l.filter(x=>S.tengo[x.k]||S.ultima[x.k]||S.stock[x.k]>0||SECOS.includes(x.k)||S.fijos[x.k]),ot=l.filter(x=>!pr.includes(x)),f=x=>{const s=!!S.tengo[x.k];return`<button class="f ${s?"no":""}" data-a="c_ck" data-k="${x.k}" aria-pressed="${s}">${pimg(x.k)}<span class="g"><b>${esc(I[x.k][0])}</b><small>${s?"Queda en casa":"Se compra"}</small></span><span class="tk">${s?ic("ok",18):""}</span></button>`};
+  return pasosBar(2)+cab("¿Sobró algo?")+`<p class="su">Tocá lo que todavía quede. Si no sobró nada, seguí.</p><div class="lst">${pr.map(f).join("")||"<p>No hay nada para revisar.</p>"}</div>${ot.length?`<details class="mas"><summary>Ver el resto (${ot.length})</summary><div class="lst">${ot.map(f).join("")}</div></details>`:""}`+pie("n_paso","Seguir",'data-v="3"')}
  return pasosBar(3)+cuerpoCompra()};
 vSemana=()=>{const d0=S.semanas[0],h=hoyIdx();return atras("Ganas y guardias")+`<h3>Ganas de cocinar</h3><div class="chips">${[[1,"Pocas"],[2,"Normales"],[3,"Muchas"]].map(([v,t])=>chip("pref","energia",v,t,S.pref.energia===v)).join("")}</div>
 <h3>Máximo por cena</h3><div class="chips">${[[25,"25 min"],[60,"1 hora"],[120,"Sin apuro"]].map(([v,t])=>chip("pref","tiempo",v,t,S.pref.tiempo===v)).join("")}</div>
@@ -1586,7 +1586,7 @@ function cuerpoCompra(){const o=optimizar(),{plan,a}=o,l=lista(),fre=l.filter(x=
 ${n?`<div class="tot_"><b>${$$(plan.total)}</b><small>${n} productos · con envío estimado (${$$(env)})${ah>0?`<br>Ya descuenta ${$$(ah)} de promos`:""}</small></div>${plan.por.map(p=>`<div class="sup"><span><b>${p.s}</b><small>${p.l.length} productos${p.bajo?` · no llega al mínimo de ${$$(S.minimo[p.s])}`:""}</small></span><b>${$$(p.total)}</b></div>`).join("")}${plan.por.length===2&&a.total>plan.total?`<p class="nota">En dos súper ahorrás ${$$(a.total-plan.total)}.</p>`:""}`:"<p>No falta nada del súper.</p>"}
 ${md?`<div class="hi"><b>${md.j===0?"Hoy":md.j===1?"Mañana":"El "+DIASL[md.f.getDay()]} sale ${$$(md.gana)} menos</b><br>${md.local?`Yendo a ${md.p.sup} con ${esc(MEDIOS.find(m=>m[0]===md.p.medio)?.[1]||md.p.medio)} (${md.p.pct}%${md.p.tope?`, tope ${$$(md.p.tope)}`:""}): unos ${$$(md.t)}, sin envío. En el local algún precio puede cambiar.`:`Online en ${md.sups.join(" y ")}, por el descuento del banco: ${$$(md.t)}.`}</div>`:""}
 ${plan.sin.length||lib.length?`<p class="nota">Sin precio, no está en el total: ${esc([...plan.sin.map(x=>I[x.k][0]),...lib.map(e=>e.nombre)].join(", "))}.</p>`:""}${previo.length&&S.urgente!==iso(hoy())?`<details class="mas"><summary>Lo que necesitás antes de la entrega (${fechaEntrega(0)})</summary><p class="m">${esc(previo.join(", "))}</p></details>`:""}
-${linea("ir","Ver o cambiar productos",lin.some(y=>y.x.adelanto)?"Hay cosas adelantadas por promo":"",'data-k="detalle"')}${fre.length?linea("c_wa","Verdulería y carnicería",`${fre.length} cosas · copiar para WhatsApp`):""}${linea("ir","Para el hospital",S.hosp?.on?"Sumado a la compra":"Yogur, galletitas, barritas…",'data-k="hosp"')}${sueltasHtml()}${linea("n_ticket","Foto del ticket","Anota lo que compraste y lo que pagaste","","fot")}${linea("llego","Ya llegó el pedido")}${linea("n_gasto",`${MESES[hoy().getMonth()][0].toUpperCase()+MESES[hoy().getMonth()].slice(1)}: ${$$(g.reduce((s,[,x])=>s+x.t,0))}`,g.length?`Ahorraron ${$$(g.reduce((s,[,x])=>s+(x.a||0),0))} con promos`:"Todavía no hay compras anotadas")}
+${linea("ir","Ver o cambiar productos",lin.some(y=>y.x.adelanto)?"Hay cosas adelantadas por promo":"",'data-k="detalle"')}${fre.length?linea("c_wa","Verdulería y carnicería",`${fre.length} cosas · copiar para WhatsApp`):""}${linea("n_sobro","Sobró comida","Marcá lo que queda y no se vuelve a comprar")}${linea("ir","Para el hospital",S.hosp?.on?"Sumado a la compra":"Yogur, galletitas, barritas…",'data-k="hosp"')}${sueltasHtml()}${linea("n_ticket","Foto del ticket","Anota lo que compraste y lo que pagaste","","fot")}${linea("llego","Ya llegó el pedido")}${linea("n_gasto",`${MESES[hoy().getMonth()][0].toUpperCase()+MESES[hoy().getMonth()].slice(1)}: ${$$(g.reduce((s,[,x])=>s+x.t,0))}`,g.length?`Ahorraron ${$$(g.reduce((s,[,x])=>s+(x.a||0),0))} con promos`:"Todavía no hay compras anotadas")}
 <details class="mas"><summary>Dónde y cuándo comprar</summary><div class="chips">${chip("frec","f","mes","Secos para el mes",S.frec==="mes")}${chip("frec","f","sem","Solo esta semana",S.frec!=="mes")}</div><div class="chips">${chip("c_super","x","","El más barato",!S.super)}${SUP.map(s=>chip("c_super","x",s,s,S.super===s)).join("")}</div><div class="chips">${chip("urg","u",S.urgente===iso(hoy())?"no":"si","Que llegue hoy",S.urgente===iso(hoy()))}<button data-a="m_mas" aria-pressed="${S.promoMas!==false}">Llevar de más si la promo conviene</button></div><p class="m">Entrega: ${fechaEntrega(0)} en ${esc(zona())}. <button class="lk" data-a="dir">Cambiar dirección</button> <button class="lk" data-a="ir" data-k="perfil">Envíos y bancos</button></p></details>
 ${vPromos()}<p class="nota">${vieja<1?`Precios y promos de lo suyo: hoy ${String(f).split(" ")[1]||""}.`:`Precios del ${String(f).split(" ")[0]}.${vieja>1?" Las promos viejas no las cuento.":""}`}${vieja>0&&window.claude&&!window.__nube?' <button class="lk" data-a="b_actu">Copiar pedido para actualizar</button>':""}</p>`+(n||lib.length?pie("revisar","Comprar todo"):"")}
 vCompra=()=>cuerpoCompra();
@@ -1640,6 +1640,7 @@ switch(a){
 case"n_volver":volverDe();break;
 case"n_armar":PASO=1;vista="armar";draw();scrollTo(0,0);break;
 case"n_paso":PASO=+v;draw();scrollTo(0,0);break;
+case"n_sobro":PASO=2;vista="armar";draw();scrollTo(0,0);break;
 case"n_otra":otraSemana();break;
 case"n_otro":recordar();swap(w,i,"any");avisoD("Cambiado.");break;
 case"n_fr":FR=v;draw();break;
@@ -1738,20 +1739,30 @@ document.addEventListener("change",async e=>{if(e.target.id!=="fsube"||!e.target
 
 // ---- día completo
 const diaDe=n=>S.semanas.flat()[n];
-const comen=n=>esG(n)?(S.gcasa==="uno"?1:0):diaDe(n)?.p||S.personas;
-const porcCom=(r,n)=>{const x=rinde(r);return x>=6?x:comen(n)};
-const extraDia=(d,n)=>{const l=Object.entries(d.com||{}).filter(([s,id])=>id!=="siempre"&&rec(id)).map(([s,id])=>`${SLOT[s][0]}: ${esc(rec(id)[1])}`);return l.length?`<small>${l.join(" · ")}</small>`:""};
+// quiénes comen: por defecto todos; en la semana el almuerzo es para uno menos, salvo vacaciones, feriado o finde
+const FERIADOS=["01-01","03-24","04-02","05-01","05-25","06-20","07-09","12-08","12-25"],FER_MOV=["2027-02-08","2027-02-09","2027-03-26"];
+const finde=n=>{const f=fecha(0,n),s=iso(f);return[0,6].includes(f.getDay())||FERIADOS.includes(s.slice(5))||FER_MOV.includes(s)};
+const todosAlm=n=>diaDe(n)?.dia??(finde(n)||!!S.vac);
+function comen(n,s){const P=S.personas,g=esG(n);if(s==="des")return n>0&&esG(n-1)?Math.max(0,P-1):P;if(g)return Math.max(0,P-1);if(s==="alm"&&!todosAlm(n))return S.almSem==="nadie"?0:S.almSem==="todos"?P:Math.max(1,P-1);return P}
+const porcCom=(r,n,s)=>{const x=rinde(r);return x>=6?x:comen(n,s)};
+const SIEMPRE=()=>{const l=(S.siempre||["tosta","yog"]).filter(k=>rec(k)&&permitido(rec(k)));return l};
+const siempreDe=(n,s)=>{const l=SIEMPRE();return l.length?rec(l[(n+(s==="mer"?1:0))%l.length]):null};
+const recS=(id,n,s)=>id==="siempre"?siempreDe(n,s):id&&id!=="nada"?rec(id):null;
+// la semana sale completa sola: nadie tiene que cargar comida por comida
+function completar(){if(!S.listo||!S.semanas.length)return;let c=false;S.semanas.flat().forEach((d,n)=>{if(fecha(0,n)<hoy()||d.hecha&&fecha(0,n)<hoy())return;d.com=d.com||{};for(const s of["des","mer"])if(d.com[s]===undefined){d.com[s]="siempre";c=true}if(d.com.alm===undefined||(d.com.alm&&d.com.alm!=="nada"&&(!rec(d.com.alm)||!permitido(rec(d.com.alm))))){d.com.alm=proponer(n,"alm")||"nada";c=true}});if(c)push()}
+const vacHtml=()=>`<button class="sw_" data-a="e_vac" role="switch" aria-checked="${!!S.vac}"><span><b>Estoy de vacaciones</b><small>${S.vac?"Almuerzan todos en casa, todos los días":"Los feriados y fines de semana ya los cuento"}</small></span><i></i></button>`;
+const extraDia=(d,n)=>{const l=Object.entries(d.com||{}).filter(([s,id])=>s!=="alm"&&id!=="siempre"&&rec(id)).map(([s,id])=>`${SLOT[s][0]}: ${esc(rec(id)[1])}`);return l.length?`<small>${l.join(" · ")}</small>`:""};
 function proponer(n,s,no=[]){const d=diaDe(n),cena=d.r,ya=S.semanas.flat().flatMap(x=>[x.r,...Object.values(x.com||{})]).filter(Boolean);
- const ok=r=>permitido(r)&&!no.includes(r[0])&&(s==="alm"?(enCat(r,"alm")||(esCena(r)&&r[2]<=45&&!tags(r).includes("especial")))&&!choca(r,[cena,diaDe(n-1)?.r,diaDe(n-1)?.com?.alm]):enCat(r,SLOT[s][1]));
+ const ok=r=>permitido(r)&&!no.includes(r[0])&&(s==="alm"?(enCat(r,"alm")||(esCena(r)&&r[2]<=45&&!tags(r).includes("especial")))&&(todosAlm(n)||r[2]<=30)&&!choca(r,[cena,diaDe(n-1)?.r,diaDe(n-1)?.com?.alm]):enCat(r,SLOT[s][1]));
  const l=todas().filter(ok);return l.map(r=>[Math.random()*4+gusto(r)-(ya.includes(r[0])?6:0)+(s==="alm"&&r[2]<=30?1:0),r[0]]).sort((a,b)=>b[0]-a[0])[0]?.[1]||""}
-function todoElDia(n){const d=diaDe(n);d.dia=!d.dia;if(d.dia){d.com={des:"siempre",mer:"siempre",...(d.com||{})};if(!d.com.alm)d.com.alm=proponer(n,"alm")}else if(d.com){for(const s of["des","mer"])if(d.com[s]==="siempre")delete d.com[s];delete d.com.alm}save()}
-const filaCom=(n,s)=>{const d=diaDe(n),id=d.com?.[s],r=id&&rec(id),sub=r?`${r[2]} min${rinde(r)>=6?` · rinde ${rinde(r)}`:""}`:id==="siempre"?"Lo de la compra habitual":"Tocá para elegir";
- return`<div class="f"><button class="fb" data-a="e_slot" data-i="${n}" data-k="${s}">${r?foto(id,"cf"):id==="siempre"?foto(s==="mer"?"mate":"tosta","cf"):'<span class="cf lib">+</span>'}<span class="g"><small class="d">${SLOT[s][0]}</small><b>${r?esc(r[1]):id==="siempre"?"Lo de siempre":s==="alm"?"Sin planear":"Nada"}</b><small>${sub}</small></span></button>${r||id==="siempre"?`<button class="ico" data-a="e_otro" data-i="${n}" data-k="${s}" aria-label="Cambiar ${SLOT[s][0]}">${ic("cam",20)}</button>`:""}</div>`};
+function todoElDia(n){const d=diaDe(n);d.dia=!todosAlm(n);save()}
+const filaCom=(n,s)=>{const d=diaDe(n),id=d.com?.[s],r=id&&rec(id),p=comen(n,s),per=`${p} ${p===1?"persona":"personas"}`,sub=r?`${r[2]} min · ${rinde(r)>=6?`rinde ${rinde(r)}`:per}`:id==="siempre"?per:"Tocá para elegir";
+ return`<div class="f"><button class="fb" data-a="e_slot" data-i="${n}" data-k="${s}">${r?foto(id,"cf"):id==="siempre"?foto(siempreDe(n,s)?.[0]||"tosta","cf"):'<span class="cf lib">+</span>'}<span class="g"><small class="d">${SLOT[s][0]}</small><b>${r?esc(r[1]):id==="siempre"?esc(siempreDe(n,s)?.[1]||"Lo de siempre"):"Nada"}</b><small>${sub}</small></span></button>${r||id==="siempre"?`<button class="ico" data-a="e_otro" data-i="${n}" data-k="${s}" aria-label="Cambiar ${SLOT[s][0]}">${ic("cam",20)}</button>`:""}</div>`};
 var vElDia=function(){const n=DIAV,d=diaDe(n);if(!d)return"";const w=Math.floor(n/7),i=n%7,r=d.r&&rec(d.r),g=esG(n)&&!porciones(S.semanas.flat(),n);
- return atras(diaLargo(n))+`<button class="sw_" data-a="e_todo" data-v="${n}" role="switch" aria-checked="${!!d.dia}"><span><b>Todo el día en casa</b><small>Planea las comidas y las suma a la compra</small></span><i></i></button>${filaCom(n,"des")}${filaCom(n,"alm")}${filaCom(n,"mer")}
+ return atras(diaLargo(n))+`<button class="sw_" data-a="e_todo" data-v="${n}" role="switch" aria-checked="${todosAlm(n)}"><span><b>Todos almuerzan en casa</b><small>Solo si este día es distinto</small></span><i></i></button>${filaCom(n,"des")}${filaCom(n,"alm")}${filaCom(n,"mer")}
 <div class="f ${d.hecha?"done":""}"><button class="fb" data-a="dia" data-w="${w}" data-i="${i}">${r&&!g?foto(d.r,"cf"):'<span class="cf lib"></span>'}<span class="g"><small class="d">Cena</small><b>${g?"Guardia":nombreDia(d)}</b>${r&&!g?`<small>${d.hecha?"Hecha":r[2]+" min"}</small>`:""}</span></button>${r&&!d.hecha&&!g?`<button class="ico" data-a="n_otro" data-w="${w}" data-i="${i}" aria-label="Cambiar la cena">${ic("cam",20)}</button>`:""}</div>${filaCom(n,"pos")}`+pie("n_volver","Listo")};
-function opcionesSlot(n,s){const d=diaDe(n),id=d.com?.[s],r=id&&rec(id),at=`data-i="${n}" data-k="${s}"`;if(!id)return elegirPara(n,s);
- show(`<h2>${SLOT[s][0]}</h2><p class="m">${r?esc(r[1]):"Lo de siempre"}</p>${r?linea("cocinar","Ver receta","",`data-k="${id}" data-p="${porcCom(r,n)}"`):""}${linea("e_elegir","Elegir otra","",at)}${id!=="siempre"&&(s==="des"||s==="mer")?linea("e_siempre","Lo de siempre","",at):""}${linea("e_nada","Sacar","",at,"x")}`)}
+function opcionesSlot(n,s){const d=diaDe(n),id=d.com?.[s]==="nada"?"":d.com?.[s],r=id&&rec(id),at=`data-i="${n}" data-k="${s}"`;if(!id)return elegirPara(n,s);
+ show(`<h2>${SLOT[s][0]}</h2><p class="m">${r?esc(r[1]):"Lo de siempre"}</p>${r?linea("cocinar","Ver receta","",`data-k="${id}" data-p="${porcCom(r,n,s)||1}"`):""}${linea("e_elegir","Elegir otra","",at)}${id!=="siempre"&&(s==="des"||s==="mer")?linea("e_siempre","Lo de siempre","",at):""}${linea("e_nada","Sacar","",at,"x")}`)}
 const tarj=(r,a,ex="")=>`<button class="dish rc" data-a="${a}" data-k="${r[0]}" ${ex}>${foto(r[0],"ph")}<b>${esc(r[1])}</b><small>${r[2]} min${S.est?.[r[0]]?` · ${"★".repeat(S.est[r[0]])}`:""}</small></button>`;
 const busca=(l,q)=>{const w=palabras(q);return l.filter(r=>{const t=norm(r[1]+" "+r[4]+" "+ings(r).map(([k])=>I[k][0]).join(" "));return w.every(x=>t.includes(x))})};
 let EP=null;
@@ -1761,11 +1772,11 @@ function pintaEP(q){const l=todas().filter(permitido),x=q.trim().length>1?busca(
 // ---- la compra suma las otras comidas y las recetas sueltas
 let SIN_SUELTAS=false;
 const suma=(n,bas,r,p)=>{for(const[k,v]of ings(r))n[k]=(n[k]||0)+v*p;for(const k of(r[7]||"").split(" ").filter(Boolean))if(I[k])BASICOS.includes(k)?bas.add(k):n[k]=(n[k]||0)};
-const necesidad7=necesidad;necesidad=sem_=>{const o=necesidad7(sem_),b=new Set(o.basicos);sem_.flat().forEach((d,n)=>{if(!d.com||d.hecha&&fecha(0,n)>hoy()||fecha(0,n)<hoy())return;if(d.hecha&&!S.semanas.flat()[n]?.hecha)return;for(const[s,id]of Object.entries(d.com)){const r=id!=="siempre"&&rec(id);if(r&&!d.comh?.[s])suma(o.n,b,r,porcCom(r,n))}});
+const necesidad7=necesidad;necesidad=sem_=>{const o=necesidad7(sem_),b=new Set(o.basicos);sem_.flat().forEach((d,n)=>{if(!d.com||d.hecha&&fecha(0,n)>hoy()||fecha(0,n)<hoy())return;if(d.hecha&&!S.semanas.flat()[n]?.hecha)return;for(const[s,id]of Object.entries(d.com)){const r=recS(id,n,s);if(r&&!d.comh?.[s])suma(o.n,b,r,porcCom(r,n,s))}});
  if(!SIN_SUELTAS)for(const x of S.sueltas||[]){const r=rec(x.r);if(r)suma(o.n,b,r,x.p)}return{n:o.n,basicos:[...b]}};
 const antes7=antes;antes=()=>{SIN_SUELTAS=true;try{return antes7()}finally{SIN_SUELTAS=false}};
 const gastarIng=(r,p)=>{for(const[k,v]of ings(r))if(S.stock[k]>0)S.stock[k]=Math.max(0,S.stock[k]-v*p)};
-const alDia7=alDia;alDia=()=>{let c=alDia7();S.semanas.flat().forEach((d,n)=>{if(!d.com||fecha(0,n)>=hoy())return;for(const[s,id]of Object.entries(d.com)){const r=id!=="siempre"&&rec(id);if(r&&!d.comh?.[s]){(d.comh=d.comh||{})[s]=true;gastarIng(r,porcCom(r,n));c=true}}});return c};
+const alDia7=alDia;alDia=()=>{let c=alDia7();S.semanas.flat().forEach((d,n)=>{if(!d.com||fecha(0,n)>=hoy())return;for(const[s,id]of Object.entries(d.com)){const r=recS(id,n,s);if(r&&!d.comh?.[s]){(d.comh=d.comh||{})[s]=true;gastarIng(r,porcCom(r,n,s));c=true}}});return c};
 const sueltasHtml=()=>(S.sueltas||[]).filter(x=>rec(x.r)).map(x=>`<div class="lin"><span><b>${esc(rec(x.r)[1])}</b><small>Ingredientes en la compra · ${x.p} porciones</small></span><button class="lk" data-a="e_suelta0" data-k="${x.r}">Sacar</button></div>`).join("");
 function soltar(id,p){S.sueltas=[...(S.sueltas||[]).filter(x=>x.r!==id),{r:id,p:p||rinde(rec(id))||S.personas}]}
 // al terminar de cocinar algo que no era la cena
@@ -1842,12 +1853,15 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest("[data-a]
 switch(a){
 case"n_dia":DIAV=i;DVUELVE=vista;vista="eldia";draw();scrollTo(0,0);break;
 case"e_todo":todoElDia(+v);break;
+case"e_vac":S.vac=!S.vac;for(const d of S.semanas.flat())delete d.dia;save();break;
+case"e_alms":S.almSem=v;save();break;
+case"e_sie":{const l=S.siempre||["tosta","yog"];S.siempre=l.includes(v)?l.filter(x=>x!==v):[...l,v];save();break}
 case"e_slot":opcionesSlot(i,k);break;
 case"e_otro":{const d=diaDe(i);recordar();d.com={...d.com,[k]:proponer(i,k,[d.com?.[k]])};save();avisoD("Cambiado.");break}
 case"e_elegir":elegirPara(i,k);break;
 case"e_pone":{const d=diaDe(EP.n);d.com={...(d.com||{}),[EP.s]:k};if(d.comh)delete d.comh[EP.s];cerrar();save();break}
 case"e_siempre":diaDe(i).com[k]="siempre";cerrar();save();break;
-case"e_nada":delete diaDe(i).com[k];cerrar();save();break;
+case"e_nada":diaDe(i).com[k]="nada";cerrar();save();break;
 case"e_suelta0":S.sueltas=S.sueltas.filter(x=>x.r!==k);save();break;
 case"h_dias":{const h=structuredClone(hosp());h.dias=Math.max(1,Math.min(7,h.dias+ +v));S.hosp=h;save();break}
 case"h_it":{const h=structuredClone(hosp());if(h.it[k])delete h.it[k];else h.it[k]=1;S.hosp=h;save();break}
@@ -1866,7 +1880,7 @@ case"r_mano":cerrar();ED=aED(rec(k),k);vista="editar";draw();scrollTo(0,0);break
 case"r_cero":cerrar();ED={id:"u"+Date.now(),nueva:true,nom:"",min:30,niv:1,tg:["cen","mia"],x:0,ing:[],con:[],ps:[{t:"",h:"",min:0}],nota:""};vista="editar";draw();scrollTo(0,0);break;
 case"r_orig":delete S.edit[k];cerrar();save();aviso("Volvió la receta original.");break;
 case"r_borra":{show(`<h2>¿Borrar esta receta?</h2><p>${esc(rec(k)[1])}. No se puede deshacer.</p><div class="dos"><button data-a="close">No</button><button class="p" data-a="r_borra2" data-k="${k}">Borrar</button></div>`);break}
-case"r_borra2":{cerrar();cocina=null;paso=-1;S.sueltas=(S.sueltas||[]).filter(x=>x.r!==k);S.semanas.forEach((w,j)=>{const s0=sem;sem=j;w.forEach((d,x)=>{for(const s in d.com||{})if(d.com[s]===k)delete d.com[s];if(d.r===k&&!d.hecha){d.r="";d.tipo="auto";d.elegido=false}});sem=s0});for(const x in S.regla)if(S.regla[x].r===k)delete S.regla[x];S.mias=S.mias.filter(r=>r[0]!==k);S.semanas.forEach((w,j)=>{const s0=sem;sem=j;w.forEach((d,x)=>{if(d.tipo==="auto"&&!d.r&&!d.hecha)d.r=elegir(w,x)||""});sem=s0});ponerFoto(k,"");vista="recetas";save();break}
+case"r_borra2":{cerrar();cocina=null;paso=-1;S.sueltas=(S.sueltas||[]).filter(x=>x.r!==k);S.semanas.forEach((w,j)=>{const s0=sem;sem=j;w.forEach((d,x)=>{for(const s in d.com||{})if(d.com[s]===k)s==="pos"?delete d.com[s]:d.com[s]=s==="alm"?undefined:"siempre";if(d.r===k&&!d.hecha){d.r="";d.tipo="auto";d.elegido=false}});sem=s0});for(const x in S.regla)if(S.regla[x].r===k)delete S.regla[x];S.mias=S.mias.filter(r=>r[0]!==k);S.semanas.forEach((w,j)=>{const s0=sem;sem=j;w.forEach((d,x)=>{if(d.tipo==="auto"&&!d.r&&!d.hecha)d.r=elegir(w,x)||""});sem=s0});ponerFoto(k,"");vista="recetas";save();break}
 case"r_prop":{const t=$("#camb").value.trim(),e=$("#estado");if(!t){e.textContent="Contame qué querés cambiar.";break}if(!sample){e.textContent="Para esto hace falta conexión. Podés editarla a mano.";break}if(pensando)break;pensando=true;b.disabled=true;e.textContent="Pensando el cambio… puede tardar hasta un minuto.";const r=rec(k),p=rinde(r)||S.personas;
  try{const o=await sample.json(`Modificá esta receta según el pedido y dejá igual todo lo demás. Español rioplatense, para alguien que casi no cocina. No comen: ${S.nocomo||"nada en particular"}. Sin alcohol.\nPedido: """${t.slice(0,600)}"""\nReceta: ${r[1]}. Rinde ${p}. Ingredientes totales: ${ings(r).map(([z,q])=>`${z}=${I[z][0]} ${+(q*p).toFixed(1)} ${I[z][1]}`).join("; ")}. Condimentos: ${r[7]||"ninguno"}. Pasos: ${pasos(r).map((x,n)=>`${n+1}) ${x.t}${x.h?` [señal: ${x.h}]`:""}${x.min?` [${x.min} min]`:""}`).join(" ")}\n${ORDEN}\nClaves de ingredientes: ${CLAVES()}\nEn "cambios" contá en una frase qué cambiaste.\n${PIDE}`);
   const n=deIA(o,k);if($("#camb")){cerrar();ED={...n,nom:n.nom,niv:n.niv,x:rinde(r)?n.x||rinde(r):0,tg:tags(r).filter(z=>!/^x\d+$/.test(z)&&!["horno","veg"].includes(z)).concat(n.tg.filter(z=>["horno","veg"].includes(z))),nota:S.nota?.[k]||"",cambios:limpioR(o.cambios)||t};vista="editar";draw();scrollTo(0,0)}}catch(x){console.warn("cambio",x?.message);const z=$("#estado");if(z)z.textContent=errIA(x);b.disabled=false}pensando=false;break}
@@ -1893,7 +1907,7 @@ case"f_quita":ponerFoto(k,"");cerrar();save();break;
 }});
 
 // ---- Hoy: las otras comidas del día
-const vHoy7=vHoy;vHoy=()=>{const n=hoyIdx(),d=diaDe(n),l=["des","alm","mer","pos"].filter(s=>d?.com?.[s]);return vHoy7().replace('<div class="lab"><h2>Lo que viene',`${l.length?`<h2>Hoy también</h2>${l.map(s=>filaCom(n,s)).join("")}`:""}${linea("n_dia",l.length?"Ver todo el día":"Sumar otra comida",l.length?"":"Almuerzo, merienda o algo dulce",`data-i="${n}"`,l.length?"fle":"man")}<div class="lab"><h2>Lo que viene`)};
+const vHoy7=vHoy;vHoy=()=>{const n=hoyIdx(),d=diaDe(n),l=["des","alm","mer","pos"].filter(s=>d?.com?.[s]&&rec(d.com[s])&&!(s==="alm"&&new Date().getHours()>=16));return vHoy7().replace('<div class="lab"><h2>Lo que viene',`${l.length?`<h2>Hoy también</h2>${l.map(s=>filaCom(n,s)).join("")}`:""}${linea("n_dia",l.length?"Ver todo el día":"Sumar otra comida",l.length?"":"Desayuno, merienda o algo dulce",`data-i="${n}"`,l.length?"fle":"man")}<div class="lab"><h2>Lo que viene`)};
 document.head.insertAdjacentHTML("beforeend",`<style>
 img.hf,img.cf,img.mf,img.ph,img.hi-img,img.th{object-fit:cover}.ph{aspect-ratio:1;width:100%}
 .sw_{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:0;padding:8px 0;text-align:left}.sw_ i{width:46px;height:27px;border-radius:20px;background:var(--line);position:relative;flex:none;transition:background .2s}.sw_ i:after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:var(--ink);transition:transform .2s}.sw_[aria-checked=true] i{background:#FFC53D}.sw_[aria-checked=true] i:after{transform:translateX(19px);background:#1E1420}
@@ -1903,6 +1917,19 @@ img.hf,img.cf,img.mf,img.ph,img.hi-img,img.th{object-fit:cover}.ph{aspect-ratio:
 .fq{display:flex;gap:6px;align-items:center;margin-top:8px}.fq .w{margin:0;flex:1;min-width:0}.bot{display:inline-flex;align-items:center;min-height:42px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;cursor:pointer}
 .pe{border-bottom:1px solid var(--line);padding:10px 0}.pe .fila{margin:6px 0 0}.fila input[type=number]{width:84px}.off2 .pi,.off2 b{opacity:.55}.li.off2{align-items:center}.li.off2>.tk{margin-top:0}
 </style>`);
+// la compra de lo de siempre alcanza para todos, y todo lleva un poco de más (15%)
+const lista9=lista;lista=todo=>{const out=lista9(todo),mes=S.frec==="mes",t=S.semanas.flat(),N={};
+ const nec=k=>{const c=I[k][2],h=c!=="s"?hoyIdx()+7:mes?(FRESCOS.includes(k)?hastaEntrega(1):28):hastaEntrega(0)+7,key=h;N[key]=N[key]||necesidad([hasta(t,h)]).n;return N[key][k]||0};
+ for(const o of out){if(o.adelanto||o.hosp&&!S.fijos[o.k]&&!nec(o.k))continue;if(o.packs&&o.c==="s"){const f=nec(o.k)-(S.stock[o.k]||0);if(f>0){const base=o.packs;o.min=o.hosp&&!o.mas?1:base;o.mas=(o.mas||0)+(o.hosp&&!o.mas?base:0);o.falta=f;delete o.packs}}
+  if(o.falta>0&&I[o.k][1]!=="u")o.falta*=1.15}
+ return out};
+// fila del día: almuerzo y cena a la vista
+filaDia=(n,acc_)=>{const t=S.semanas.flat(),d=t[n],w=Math.floor(n/7),i=n%7,pas=fecha(0,n)<hoy(),por=porciones(t,n),g=esG(n)&&!por,r=!g&&d.r&&rec(d.r),al=!pas&&d.com?.alm&&rec(d.com.alm),pa=comen(n,"alm"),pe=x=>`${x} ${x===1?"persona":"personas"}`;
+ const fila=(t_,foto_,nom,sub,a,at,cam)=>`<div class="cm"><button class="fb" data-a="${a}" ${at}>${foto_}<span class="g"><small>${t_}${sub?" · "+sub:""}</small><b>${nom}</b></span></button>${cam||""}</div>`;
+ return`<div class="dd ${pas||d.hecha&&pas?"done":""}"><button class="dh" data-a="n_dia" data-i="${n}">${diaLargo(n)}${esG(n)?" · guardia":""}<span>${ic("fle",16)}</span></button>${al&&pa?fila("Almuerzo",foto(d.com.alm,"cf"),esc(al[1]),pe(pa),"e_slot",`data-i="${n}" data-k="alm"`,acc_?`<button class="ico" data-a="e_otro" data-i="${n}" data-k="alm" aria-label="Cambiar el almuerzo">${ic("cam",20)}</button>`:""):""}${fila("Cena",r?foto(d.r,"cf"):'<span class="cf lib"></span>',g?"Guardia":nombreDia(d),r?(d.hecha?"hecha":pe(por)):"","dia",`data-w="${w}" data-i="${i}"`,acc_&&r&&!d.hecha?`<button class="ico" data-a="n_otro" data-w="${w}" data-i="${i}" aria-label="Cambiar la cena">${ic("cam",20)}</button>`:"")}${extraDia(d,n)}</div>`};
+const vPerfil8=vPerfil;vPerfil=()=>vPerfil8().replace("<h2>¿Qué no comen?</h2>",`${S.listo?vacHtml():""}<h3>De lunes a viernes, el almuerzo es para</h3><div class="chips">${[["nadie","Nadie"],["","Una persona menos"],["todos","Todos"]].map(([k,x])=>chip("e_alms","a",k,x,(S.almSem||"")===k)).join("")}</div><h3>Desayuno y merienda de siempre</h3><div class="chips">${[["tosta","Café con leche y tostadas"],["yog","Yogur con granola"],["mate","Mate con tostadas"],["d_bowl","Yogur con frutilla"],["d_jyq","Tostado de jamón y queso"]].map(([k,x])=>chip("e_sie","s",k,x,(S.siempre||["tosta","yog"]).includes(k))).join("")}</div><p class="m">La compra ya cuenta todas las comidas de todos, con un poco de más.</p><h2>¿Qué no comen?</h2>`);
+const draw6b=draw;draw=()=>{if(ready)completar();draw6b()};
+document.head.insertAdjacentHTML("beforeend",`<style>.dd{padding:10px 0;border-bottom:1px solid var(--line)}.dh{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;padding:0;min-height:30px;color:var(--ac);font-size:14px!important;font-weight:600;text-align:left}.dh .ic{color:var(--mut)}.cm{display:flex;align-items:center;gap:10px;padding:5px 0}.cm b{display:block;line-height:1.22}</style>`);
 // productos sin foto: recuadro liso, sin dibujitos
 const pimg7=pimg;pimg=(k,ean)=>FT.e[ean]||FT.i[k]?pimg7(k,ean):'<span class="pi vac" aria-hidden="true"></span>';
 const draw8b=draw;draw=()=>{draw8b();if(!ready)return;const t=$('.tabs [aria-selected=true]');if(t)t.parentNode.scrollLeft=t.offsetLeft-90;if(cocina?.de==="recetas"&&vista==="cocinar")document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k==="recetas"))};
