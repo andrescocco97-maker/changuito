@@ -23,17 +23,27 @@ if mal>len(jobs)*.3: raise SystemExit("Los súper no respondieron: no toco nada"
 # hasta cuántas unidades vale cada promo: pruebo con 8, 12 y 24
 def limite(j):
     e,s=j;t=res[(e,s,1)];qs={k:res[(e,s,k)] for k in (2,3,4) if isinstance(res.get((e,s,k)),int) and res[(e,s,k)]<k*t*0.9}
-    u=max((k*t-x)/k for k,x in qs.items());cap=max(qs)
+    u,K=max(((k*t-x)/k,-k) for k,x in qs.items());K=-K;cap=max(qs)
     for n in (8,12,24):
         x=total((e,s,n))
         if not isinstance(x,int): return cap
         ah=n*t-x
-        if ah<u*n*0.85: return max(min(qs),min(n,int(ah/u+0.2)))
+        if ah<u*(n//K*K)*0.9: return max(min(qs),min(n,int(ah/u+0.2)))
         cap=n
     return cap
 cp=[(e,s) for e,v in prods.items() for s in v["i"] if isinstance(res.get((e,s,1)),int) and any(isinstance(res.get((e,s,k)),int) and res[(e,s,k)]<k*res[(e,s,1)]*0.9 for k in (2,3,4))]
 with ThreadPoolExecutor(8) as ex: caps=dict(zip(cp,ex.map(limite,cp)))
 print("promos",len(cp),"con tope menor a 24:",sum(c<24 for c in caps.values()))
+# cuántas unidades dejan llevar: pido 12 y miro cuántas dan
+def hay(j):
+    e,s=j;i=prods[e]["i"][s];h,sc=H[s]
+    body=json.dumps({"items":[{"id":i[0],"quantity":12,"seller":i[1]}],"country":"ARG","postalCode":"1828"})
+    r=subprocess.run(["curl","-s","-m","25","-X","POST",f"https://{h}/api/checkout/pub/orderForms/simulation?sc={sc}","-H","Content-Type: application/json","-d",body],capture_output=True,text=True).stdout
+    try: n=sum(y["quantity"] for y in json.loads(r)["items"] if y.get("availability")=="available");return n if 0<n<12 else 0
+    except Exception: return 0
+hj=[(e,s) for e,v in prods.items() for s in v["i"] if isinstance(res.get((e,s,1)),int)]
+with ThreadPoolExecutor(8) as ex: HAY=dict(zip(hj,ex.map(hay,hj)))
+print("con pocas unidades",sum(1 for n in HAY.values() if n))
 V={}
 for e,v in prods.items():
     r={"p":{},"q":{}}
@@ -44,6 +54,8 @@ for e,v in prods.items():
         if t: r["q"][s]={q:res[(e,s,q)] for q in (2,3,4) if isinstance(res.get((e,s,q)),int) and res[(e,s,q)]<q*t*0.9}
     c={s:caps[(e,s)] for s in v["i"] if (e,s) in caps}
     if c: r["c"]=c
+    u={s:HAY[(e,s)] for s in v["i"] if HAY.get((e,s))}
+    if u: r["h"]=u
     if r["p"]:V[e]=r
 f=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M")
 open("rapido.js","w").write("window.RAPIDO="+json.dumps({"fecha":f,"v":V},ensure_ascii=False,separators=(",",":"))+";")
