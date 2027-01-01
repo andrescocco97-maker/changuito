@@ -15,7 +15,7 @@ jobs:
         run: if [ "${{ github.event_name }}" = schedule ] && grep -q "$(date +%d/%m/%Y)" rapido.js; then echo "listo=si" >> "$GITHUB_OUTPUT"; fi
       - name: Precios
         if: steps.ya.outputs.listo != 'si'
-        run: python3 actualizar.py
+        run: python3 renovar.py; python3 actualizar.py
         continue-on-error: true
       - name: Promos de banco
         if: steps.ya.outputs.listo != 'si'
@@ -25,10 +25,10 @@ jobs:
         if: steps.ya.outputs.listo != 'si'
         run: |
           git config user.name precios && git config user.email precios@users.noreply.github.com
-          mkdir -p /tmp/n && cp rapido.js promos.js /tmp/n/
+          mkdir -p /tmp/n && cp rapido.js promos.js precios.js /tmp/n/
           for i in 1 2 3 4 5; do
-            git fetch -q origin main && git reset -q --hard origin/main && cp /tmp/n/rapido.js /tmp/n/promos.js .
-            git add rapido.js promos.js
+            git fetch -q origin main && git reset -q --hard origin/main && cp /tmp/n/*.js .
+            git add rapido.js promos.js precios.js
             if git diff --cached --quiet; then ok=1; break; fi
             git commit -qm "Precios y promos del día"
             if git push -q; then ok=1; break; fi
