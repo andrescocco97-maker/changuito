@@ -813,7 +813,7 @@ const etiqueta=k=>{const m=S.marca[k]||"";return[tipoDe(k),m==="*"?"la más bara
 const chip=(a,k,v,t,on)=>`<button data-a="${a}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${t}</button>`;
 const step=(a,k,v)=>`<div class="step"><button data-a="${a}" data-k="${k}" data-v="-1" aria-label="Menos">−</button><b style="min-width:24px;text-align:center">${v}</b><button data-a="${a}" data-k="${k}" data-v="1" aria-label="Más">+</button></div>`;
 const titulo=(t,extra="")=>`<div class="head"><h1>${t}</h1>${extra}</div>`;
-function nombreDia(d){if(d.tipo==="libre")return"No comemos en casa";if(d.tipo==="pedir")return d.texto?`Pedimos: ${esc(d.texto)}`:"Pedimos algo";if(d.tipo==="sobras")return"Sobras del día anterior";if(d.r&&rec(d.r))return esc(rec(d.r)[1]);return d.texto?esc(d.texto):"Sin plato"}
+function nombreDia(d){if(d.tipo==="libre")return d.ev?esc(d.ev):"No comemos en casa";if(d.tipo==="pedir")return d.texto?`Pedimos: ${esc(d.texto)}`:"Pedimos algo";if(d.tipo==="sobras")return"Sobras del día anterior";if(d.r&&rec(d.r))return esc(rec(d.r)[1]);return d.texto?esc(d.texto):"Sin plato"}
 function vSemana(){const d0=S.semanas[0];return titulo("Las cenas de la semana",`<button data-a="ir" data-k="perfil">Perfil</button>`)+`
 <div class="m">Ganas de cocinar</div><div class="chips">${[[1,"Pocas"],[2,"Normales"],[3,"Muchas"]].map(([v,t])=>chip("pref","energia",v,t,S.pref.energia===v)).join("")}</div>
 <div class="m">Máximo por cena</div><div class="chips">${[[25,"25 min"],[60,"1 hora"],[120,"Sin apuro"]].map(([v,t])=>chip("pref","tiempo",v,t,S.pref.tiempo===v)).join("")}</div>
@@ -896,8 +896,8 @@ ${bloque}
 <div class="card"><details id="en"><summary>Envío y mínimos</summary><p class="m">Son estimados: corregilos con lo que muestre cada súper. Primero envío, después mínimo.</p>${SUP.map(x=>`<div class="row"><span class="g">${x}</span><input type="number" data-t="e" data-k="${x}" id="e-${x}" value="${S.envio[x]||0}" aria-label="Envío ${x}"><input type="number" data-t="n" data-k="${x}" id="n-${x}" value="${S.minimo[x]||0}" aria-label="Mínimo ${x}"></div>`).join("")}<div class="row"><label class="g" for="um">Dividir solo si ahorro más de</label><input type="number" id="um" value="${S.umbral}"></div></details></div>
 ${S.listo?"":'<div class="act"><button class="p" data-a="empezar">Listo, armar mi primera semana</button></div>'}`}
 function draw(){if(!ready)return;recuerda();const abiertos=[...document.querySelectorAll("#app details")].map(d=>d.open),y=scrollY,v=S.listo?vista:"perfil";
- $("#app").innerHTML=(!ref&&!window.__cargando?'<p class="m">Se guarda solo en este dispositivo.</p>':!saved?'<p class="m">No se pudo guardar.</p>':"")+{semana:vSemana,menu:vMenu,compra:vCompra,cocinar:vCocinar,perfil:vPerfil,elegir:vElegir,recetas:vRecetas,armar:vArmar,detalle:vDetalle,eldia:vElDia,hosp:vHosp,editar:vEditar,comprar:vComprar}[v]();
- document.querySelectorAll("#app details").forEach((d,i)=>{if(abiertos[i]&&draw.v===v)d.open=true});draw.v=v;
+ $("#app").innerHTML=(!ref&&!window.__cargando?'<p class="m">Se guarda solo en este dispositivo.</p>':!saved?'<p class="m">No se pudo guardar.</p>':"")+{semana:vSemana,menu:vMenu,compra:vCompra,cocinar:vCocinar,perfil:vPerfil,elegir:vElegir,recetas:vRecetas,armar:vArmar,detalle:vDetalle,eldia:vElDia,hosp:vHosp,editar:vEditar,comprar:vComprar,evento:vEvento}[v]();
+ document.querySelectorAll("#app details").forEach((d,i)=>{if(!d.dataset.g&&abiertos[i]&&draw.v===v)d.open=true});draw.v=v;
  $("#nav").innerHTML=S.listo?[["semana","Semana"],["menu","Menú"],["compra","Compra"],["cocinar","Cocinar"]].map(([k,t])=>`<button data-a="ir" data-k="${k}" aria-pressed="${v===k}">${t}</button>`).join(""):"";$("#nav").hidden=!S.listo;scrollTo(0,y)}
 
 // ---- diálogos
@@ -1500,7 +1500,7 @@ const ic=(k,s=22)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 2
 let PASO=1,FR="",DESH="",DVUELVE="menu";
 const cab=(t,sub="",der="")=>`<div class="cab"><div>${sub?`<small>${sub}</small>`:""}<h1>${t}</h1></div>${der}</div>`;
 const atras=(t,k)=>`<div class="atr"><button data-a="n_volver" aria-label="Volver">${ic("atr")}</button><h1>${t}</h1></div>`;
-function volverDe(){if(vista==="armar"&&PASO>1)PASO--;else vista={detalle:"compra",semana:"armar",elegir:"armar",armar:"menu",hosp:"compra",eldia:DVUELVE,editar:"cocinar"}[vista]||"cocinar";draw();scrollTo(0,0)}
+function volverDe(){if(vista==="armar"&&PASO>1)PASO--;else vista={detalle:"compra",semana:"armar",elegir:"armar",armar:"menu",hosp:"compra",evento:"compra",eldia:DVUELVE,editar:"cocinar"}[vista]||"cocinar";draw();scrollTo(0,0)}
 const linea=(a,t,sub="",extra="",icono="fle")=>`<button class="lin" data-a="${a}" ${extra}><span><b>${t}</b>${sub?`<small>${sub}</small>`:""}</span>${ic(icono,18)}</button>`;
 const diaLargo=n=>{const d=fecha(0,n),h=Math.round((d-hoy())/864e5);return h===0?"Hoy":h===1?"Mañana":DIASL[d.getDay()][0].toUpperCase()+DIASL[d.getDay()].slice(1)+" "+d.getDate()};
 
@@ -1666,7 +1666,7 @@ const vPerfil5=vPerfil;vPerfil=()=>vPerfil5().replace('data-k="semana">Volver','
 
 // ---- barra de abajo y animación al cambiar de pantalla
 let ANT="";
-const draw5=draw;draw=()=>{if(ready)sinRepetir();draw5();if(!ready)return;const v=S.listo?vista:"perfil",coc=v==="cocinar"&&cocina&&rec(cocina.r),solo=["armar","semana","elegir","detalle","eldia","hosp","editar","comprar"].includes(v)||(coc&&paso>=0);
+const draw5=draw;draw=()=>{if(ready)sinRepetir();draw5();if(!ready)return;const v=S.listo?vista:"perfil",coc=v==="cocinar"&&cocina&&rec(cocina.r),solo=["armar","semana","elegir","detalle","eldia","hosp","editar","comprar","evento"].includes(v)||(coc&&paso>=0);
  document.body.classList.toggle("sinnav",!!solo||!S.listo);document.body.classList.remove("claro");$("#nav").hidden=!S.listo||!!solo;
  if(S.listo)$("#nav").innerHTML=[["cocinar","casa","Hoy"],["menu","cal","Semana"],["compra","bol","Compra"],["recetas","lib","Recetas"]].map(([k,i,t])=>`<button data-a="ir" data-k="${k}" aria-pressed="${v===k}">${ic(i)}<small>${t}</small></button>`).join("");
  const firma=v+PASO+paso+(cocina?.r||"");if(ANT&&ANT!==firma){const m=$("#app");m.classList.remove("entra");void m.offsetWidth;m.classList.add("entra")}ANT=firma};
@@ -2053,14 +2053,101 @@ document.addEventListener("click",async e=>{const b=e.target.closest('[data-a^="
   if(restaurar(t)){vista="cocinar";draw();scrollTo(0,0)}else{const m=$("#psm");if(m)m.innerHTML='No pude leer lo copiado. Pegalo acá:<textarea class="w" id="pst" rows="3"></textarea>';$("#pst")?.addEventListener("input",x=>{if(restaurar(x.target.value)){vista="cocinar";draw();scrollTo(0,0)}})}}});
 if(ready)draw();
 
+// ---- productos para picar y para cumpleaños
+Object.assign(I,{papasf:["Papas fritas","g","s"],palitos:["Palitos","g","s"],mani:["Maní","g","s"],chizitos:["Chizitos","g","s"],nachosp:["Nachos","g","s"],alfajor:["Alfajores","u","s"],pochoclo:["Pochoclo","g","s"],salame:["Salame","g","s"],bizco:["Bizcochuelo en caja","u","s"],velas:["Velitas","u","s"],vasos:["Vasos descartables","u","s"],platos:["Platos descartables","u","s"]});
+GRUPOS.push(["Picada y cumpleaños",["papasf","palitos","mani","chizitos","nachosp","alfajor","pochoclo","salame","bizco","velas","vasos","platos"]]);
+const mide=(k,v)=>{const u=I[k][1];return u==="u"?cant(k,v):u==="g"?(v>=1000?`${String(Math.round(v/100)/10).replace(".",",")} kg`:`${Math.round(v)} g`):v>=1000?`${String(Math.round(v/100)/10).replace(".",",")} l`:`${Math.round(v)} ml`};
+
+// ---- snacks: para casa y para el hospital, en unidades por semana
+const SNK=["galle","chocolate","papasf","palitos","mani","chizitos","alfajor","pochoclo","barrita","frutos","yogur","gallarroz","jugo","banana","manzana"];
+function snk(){if(!S.snk){S.snk={c:{},h:{}};const h=S.hosp;if(h?.on)for(const k in h.it)if(h.it[k])S.snk.h[k]=cantH(h,k);if(h)S.hosp={...h,on:false}}return S.snk}
+let SNKT="c";
+var vHosp=function(){const s=snk(),q=s[SNKT],ks=[...new Set([...SNK,...Object.keys(s.c),...Object.keys(s.h)])].filter(k=>I[k]&&!vedado(k));
+ return atras("Snacks")+`<p class="su">Lo que pongas entra solo en cada compra.</p><div class="chips">${chip("sn_t","t","c","En casa",SNKT==="c")}${chip("sn_t","t","h","Para el hospital",SNKT==="h")}</div><p class="m">Unidades por semana</p>${ks.map(k=>`<div class="lp">${pimg(k)}<span class="g"><b>${esc(I[k][0])}</b>${q[k]&&I[k][2]==="s"?`<button class="mini" data-a="prod" data-k="${k}">Elegir marca</button>`:""}</span>${qs("sn_q",q[k]||0,v=>`data-k="${k}" data-v="${v}"`)}</div>`).join("")}`+pie("n_volver","Listo")};
+
+// ---- cumpleaños y reuniones
+const EVT={cumple:["Cumpleaños",["v_empanadas_c","q_pizza_rucula","v_emp_jyq","hamb","m_tacos_c","quesad","v_pizza_v","choripa"],1,1,["papasf","palitos","mani","chizitos","jugo","agua","vasos","platos","servilletas","velas"]],
+ asado:["Asado",["asado","choripa","vacio","q_arroz_frio","v_ens_griega","hamb","matambre"],3,1,["salame","cremoso","pan","agua","jugo"]],
+ picada:["Picada",["v_empanadas_c","q_pizza_rucula","v_emp_jyq"],0,0,["salame","jamon","cremoso","fetas","aceitunas","papasf","mani","pan","agua","jugo"]],
+ mer:["Merienda",["v_sandwich","tostq"],0,2,["galle","alfajor","jugo","leche","cafe","servilletas"]]};
+// por persona, y de a cuánto se suma o se saca
+const EVQ={papasf:[40,100],palitos:[25,100],mani:[25,100],chizitos:[20,100],salame:[40,100],cremoso:[50,100],jamon:[40,100],fetas:[30,100],aceitunas:[20,50],pan:[60,100],jugo:[400,500],agua:[400,500],vasos:[1.5,4],platos:[1.2,4],servilletas:[.04,1],velas:[0,1],galle:[50,100],alfajor:[1,2],leche:[150,500],cafe:[4,20]};
+let EVI="";
+const evNom=e=>e.nom||EVT[e.t][0],evAct=()=>(S.ev||[]).find(e=>e.id===EVI),evG=e=>e.p+e.c*.5;
+const evProx=()=>(S.ev||[]).filter(e=>e.on&&e.f>=iso(hoy())).sort((a,b)=>a.f<b.f?-1:1),evDe=n=>evProx().filter(e=>e.f===iso(fecha(0,n)));
+const evPlatos=t=>{const l=EVT[t][1].filter(k=>rec(k)&&permitido(rec(k)));return l.length?l:todas().filter(r=>esCena(r)&&permitido(r)).map(r=>r[0]).slice(0,8)};
+const evDulces=()=>{const l=todas().filter(r=>tags(r).includes("dul")&&permitido(r)&&rinde(r)>=6);return l.sort((a,b)=>/torta|chocotorta/i.test(b[1])-/torta|chocotorta/i.test(a[1])).map(r=>r[0])};
+const evX=(e,k)=>e.x[k]??(k==="velas"?1:Math.ceil((EVQ[k]||[0,1])[0]*evG(e)/(EVQ[k]||[0,1])[1])*(EVQ[k]||[0,1])[1]);
+function evArma(e){const[,,m,d,x]=EVT[e.t],P=evPlatos(e.t),D=evDulces();e.m=P.slice(0,e.p+e.c>8&&m===1?2:m);e.d=D.slice(0,d);e.l=x.filter(k=>I[k]&&!vedado(k));e.x={}}
+const evParte=e=>e.m.length<=1?1:e.m.length===2?.6:.45,evTandas=(e,r)=>Math.max(1,Math.ceil((e.p+e.c)*(e.d.length>1?.6:1)/(rinde(r)||8)));
+function evNec(e){const n={},s=(k,v)=>n[k]=(n[k]||0)+v;for(const id of e.m){const r=rec(id);if(r)for(const[k,q]of ings(r))s(k,q*evG(e)*evParte(e))}for(const id of e.d){const r=rec(id);if(r)for(const[k,q]of ings(r))s(k,q*(rinde(r)||8)*evTandas(e,r))}for(const k of e.l)s(k,evX(e,k));return n}
+// el día del evento esa comida no se cocina aparte
+function evDias(){if(!S.listo||!S.semanas.length)return;S.semanas.flat().forEach((d,n)=>{const e=evDe(n).find(e=>e.h!=="t"),c=e?.h==="n"?evNom(e):"",a=e?.h==="m"?evNom(e):"";
+ if(c&&!d.hecha){if(!d.ev)d.evp={tipo:d.tipo,r:d.r};d.ev=c;d.tipo="libre"}else if(d.ev){d.tipo=d.evp?.tipo||"auto";d.r=d.evp?.r||"";delete d.ev;delete d.evp}
+ if(a){d.com=d.com||{};d.com.alm="nada";d.eva=1}else if(d.eva){delete d.eva;if(d.com)delete d.com.alm}})}
+var vEvento=()=>{const e=evAct();if(!e)return atras("Cumpleaños o reunión");const pl=(id,i,t)=>{const r=rec(id),per=t==="m"?e.p+e.c:(rinde(r)||8)*evTandas(e,r);return r?`<div class="f"><button class="fb" data-a="cocinar" data-k="${id}" data-p="${t==="m"?Math.max(1,Math.round(evG(e)*evParte(e))):per}">${foto(id,"cf")}<span class="g"><b>${esc(r[1])}</b><small>${r[2]} min${t==="d"?` · ${evTandas(e,r)>1?evTandas(e,r)+" tandas":"rinde "+per}`:""}</small></span></button><button class="ico" data-a="ev_otro" data-t="${t}" data-i="${i}" aria-label="Cambiar">${ic("cam",20)}</button><button class="ico" data-a="ev_saca" data-t="${t}" data-i="${i}" aria-label="Sacar">${ic("x",18)}</button></div>`:""};
+ const st=(t,k,v)=>`<div class="fila"><b>${t}</b><div class="step"><button data-a="ev_n" data-k="${k}" data-v="-1" aria-label="Menos">−</button><b>${v}</b><button data-a="ev_n" data-k="${k}" data-v="1" aria-label="Más">+</button></div></div>`;
+ return atras(e.on?evNom(e):"¿Qué festejan?")+`<div class="chips">${Object.entries(EVT).map(([k,x])=>chip("ev_t","t",k,x[0],e.t===k)).join("")}</div><div class="fila"><b>Día</b><input type="date" id="evf" value="${e.f}" min="${iso(hoy())}"></div><div class="chips">${[["m","Mediodía"],["t","Tarde"],["n","Noche"]].map(([k,x])=>chip("ev_h","h",k,x,e.h===k)).join("")}</div>${st("Adultos","p",e.p)}${st("Chicos","c",e.c)}
+<h2>Menú</h2>${e.m.map((x,i)=>pl(x,i,"m")).join("")}${e.d.map((x,i)=>pl(x,i,"d")).join("")}<div class="act"><button data-a="ev_mas" data-t="m">+ Plato</button><button data-a="ev_mas" data-t="d">+ Dulce</button></div>
+<details class="mas acc" data-g="evp" ${ABIERTO.has("evp")?"open":""}><summary><span><b>Para picar, tomar y servir</b><small>${e.l.slice(0,4).map(k=>I[k][0].toLowerCase()).join(", ")}${e.l.length>4?"…":""}</small></span>${ic("fle",18)}</summary>${e.l.map(k=>`<div class="lp">${pimg(k)}<span class="g"><b>${esc(I[k][0])}</b></span>${qs("ev_x",evX(e,k),v=>`data-k="${k}" data-v="${v}"`,mide(k,evX(e,k)))}</div>`).join("")}</details>
+${e.on?linea("ev_borra","Borrar esta reunión","","","x"):""}`+pie(e.on?"n_volver":"ev_ok",e.on?"Listo":"Sumar a la compra y al menú")};
+document.addEventListener("click",ev=>{const b=ev.target.closest('[data-a^="ev_"],[data-a^="sn_"],[data-a="ls_wa"]');if(!b)return;const{a,k,v,t}=b.dataset,i=+b.dataset.i,e=evAct();
+ if(a==="sn_t"){SNKT=v;draw();return}
+ if(a==="sn_q"){const q=snk()[SNKT],n=(q[k]||0)+ +v;if(n>0)q[k]=Math.min(20,n);else delete q[k];delete S.tengo[k];if(S.ultimaS)delete S.ultimaS[k];save();return}
+ if(a==="ls_wa"){copy("Hola, te paso el pedido:\n"+lista().filter(y=>y.c===v).map(y=>`- ${I[y.k][0]}: ${cant(y.k,S.cant[y.k]?S.cant[y.k]*paso_(y.k):redondo(y))}`).join("\n"),b);return}
+ if(a==="ev_ir"){S.ev=(S.ev||[]).filter(x=>x.on&&x.f>=iso(hoy()));if(k)EVI=k;else{const f=new Date(hoy());f.setDate(f.getDate()+(6-f.getDay()+7)%7);if((f-hoy())/864e5<3)f.setDate(f.getDate()+7);const n={id:"v"+Date.now(),t:"cumple",f:iso(f),h:"n",p:Math.max(6,S.personas),c:0};evArma(n);S.ev.push(n);EVI=n.id}vista="evento";save();scrollTo(0,0);return}
+ if(!e)return;
+ if(a==="ev_t"){e.t=v;evArma(e);e.h=v==="asado"?"m":v==="mer"?"t":"n"}
+ else if(a==="ev_h")e.h=v;
+ else if(a==="ev_n"){const n0=e.p+e.c;e[k]=Math.max(k==="p"?1:0,Math.min(60,e[k]+ +v));e.x={};const n1=e.p+e.c;if(e.t==="cumple"&&n0<=8&&n1>8&&e.m.length===1){const o=evPlatos(e.t).find(x=>!e.m.includes(x));if(o)e.m.push(o)}}
+ else if(a==="ev_otro"||a==="ev_mas"){const l=t==="m"?[...evPlatos(e.t),...todas().filter(r=>esCena(r)&&permitido(r)&&/empanad|pizza|hamburg|tacos|sándwich|tarta|pollo/i.test(r[1])).map(r=>r[0])]:evDulces(),u=[...new Set(l)],c=e[t],ya=c[i],p0=a==="ev_otro"?u.indexOf(ya):-1;for(let j=1;j<=u.length;j++){const x=u[(p0+j)%u.length];if(!c.includes(x)){a==="ev_otro"?c[i]=x:c.push(x);break}}}
+ else if(a==="ev_saca")e[t].splice(i,1);
+ else if(a==="ev_x"){const p=(EVQ[k]||[0,1])[1],n=evX(e,k)+ +v*p;if(n>0)e.x[k]=n;else e.l=e.l.filter(x=>x!==k)}
+ else if(a==="ev_ok"){e.on=1;vista="compra";save();scrollTo(0,0);aviso(`${evNom(e)}: ya está en la compra y en el menú.`);return}
+ else if(a==="ev_borra"){S.ev=S.ev.filter(x=>x!==e);vista="compra";save();scrollTo(0,0);return}
+ save()});
+document.addEventListener("change",x=>{if(x.target.id==="evf"&&x.target.value&&evAct()){evAct().f=x.target.value<iso(hoy())?iso(hoy()):x.target.value;save()}});
+
+// ---- los snacks y las reuniones entran a la lista
+const listaLs=lista;lista=todo=>{const out=listaLs(todo),mes=S.frec==="mes",s=snk(),suma=(k,c)=>{let o=out.find(o=>o.k===k);if(!o){o={k,falta:0,c};out.push(o)}return o};
+ for(const k of new Set([...Object.keys(s.c),...Object.keys(s.h)])){if(!I[k]||vedado(k)||(!todo&&S.tengo[k]))continue;const c=I[k][2],sem=mes&&c==="s"?(FRESCOS.includes(k)?2:4):1;if(S.ultimaS?.[k]&&diasDesde(S.ultimaS[k])<sem*7-2)continue;const n=((s.c[k]||0)+(s.h[k]||0))*sem;if(!n)continue;const nuevo=!out.some(o=>o.k===k),o=suma(k,c);o.snk=1;if(c!=="s")o.falta+=n*(I[k][1]==="u"?1:150);else if(nuevo)o.packs=n;else o.mas=(o.mas||0)+n}
+ for(const e of evProx()){const d=Math.round((new Date(e.f+"T12:00")-hoy())/864e5);for(const[k,q]of Object.entries(evNec(e))){if(!I[k]||vedado(k)||q<=0||(!todo&&S.tengo[k]))continue;const c=I[k][2];if(c==="s"?(e.s||d>(FRESCOS.includes(k)?10:30)):d>7)continue;const nuevo=!out.some(o=>o.k===k),o=suma(k,c);o.ev=evNom(e);if(nuevo){o.falta=Math.max(0,q-(S.stock[k]||0));if(!o.falta)out.splice(out.indexOf(o),1)}else if(o.packs){o.mas=(o.mas||0)+o.packs;delete o.packs;o.falta=q}else o.falta+=q}}
+ return out};
+window.addEventListener("click",e=>{if(!e.target.closest('[data-a="llego2"]'))return;S.ultimaS=S.ultimaS||{};for(const x of lista())if(x.snk)S.ultimaS[x.k]=iso(hoy());for(const x of evProx())if((new Date(x.f+"T12:00")-hoy())/864e5<=30)x.s=1},true);
+
+// ---- Compra en una sola pantalla: todo se abre ahí mismo
+const acord=(g,t,sub,der,h)=>`<details class="acc" data-g="${esc(g)}" ${ABIERTO.has(g)?"open":""}><summary><span><b>${t}</b>${sub?`<small>${sub}</small>`:""}</span>${der?`<b class="n_">${der}</b>`:""}${ic("fle",18)}</summary><div class="in_">${h}</div></details>`;
+const ordenG=k=>{const i=GRUPOS.findIndex(([,ks])=>ks.includes(k));return i<0?99:i};
+function filaP(y,plan){const k=y.x.k,m=motivo(y.x,y,plan)||(y.x.ev?"Para "+esc(y.x.ev.toLowerCase()):"");return`<div class="lp">${fotoDe(k,y.ean)}<div class="g"><button class="nb" data-a="prod" data-k="${k}">${esc(y.v.n)}</button>${y.pr||m?`<small>${[y.pr&&`<span class="pr_">${esc(y.pr)}</span>`,m&&`<span class="d_">${m}</span>`].filter(Boolean).join(" · ")}</small>`:""}<div class="ab"><b>${$$(y.t)}</b>${qs("c_n",y.n,v=>`data-k="${k}" data-n="${y.n}" data-v="${v}"`)}</div></div></div>`}
+function filaF(x){const k=x.k,n=S.cant[k]??Math.max(1,Math.ceil(redondo(x)/paso_(k)));return`<div class="lp"><span class="g"><b>${esc(I[k][0])}</b>${x.ev?`<small class="d_">Para ${esc(x.ev.toLowerCase())}</small>`:""}</span>${qs("c_n",n,v=>`data-k="${k}" data-n="${n}" data-v="${v}"`,cant(k,n*paso_(k)))}</div>`}
+vCompra=()=>{const o=optimizar(),{plan,a}=o,l=lista(),pago=cvPago(),n=plan.por.reduce((s,p)=>s+p.l.length,0),lib=vigentes().filter(e=>!e.k&&!e.fuera),md=n&&!pago&&mejorDia(o),ah=plan.por.reduce((s,p)=>s+ahorroDe(p),0),env=plan.por.reduce((s,p)=>s+p.env,0),f=RAP.fecha||PX.promos,vieja=diasDe(f),previo=antes(),g=delMes();
+ const saca=Object.keys(S.tengo).filter(k=>S.tengo[k]&&I[k]&&lista(true).some(x=>x.k===k)),fuera=vigentes().filter(e=>!e.k&&e.fuera),fr=c=>{const x=l.filter(y=>y.c===c);return x.length?acord("fr"+c,c==="v"?"Verdulería":"Carnicería",`${x.length} ${x.length===1?"cosa":"cosas"} · aparte del súper`,"",x.map(filaF).join("")+`<div class="act"><button data-a="ls_wa" data-v="${c}">Copiar para WhatsApp</button></div>`):""};
+ const evs=evProx(),ns=Object.keys(snk().c).length+Object.keys(snk().h).length;
+ return cab("Tu compra")+(pago?`<div class="hi"><b>Pedido en camino</b><br>${S.cv.t.map(t=>`${t.s}: ${$$(t.tot)}`).join(" · ")}<div class="act"><button class="p" data-a="llego">Ya llegó</button></div></div>`:"")+(vieja>1?`<div class="hi"><b>Los precios no se actualizan desde el ${String(f).split(" ")[0]}.</b> El total puede no ser exacto.</div>`:"")+`<input class="w" id="agregar" type="search" autocomplete="off" placeholder="Agregar: lavandina, galletitas…" value="${esc(BUSCA)}"><div id="hallados">${resultados()}</div>
+${n?`<div class="tot_"><b>${$$(plan.total)}</b><small>${n} productos · envío estimado ${$$(env)}${ah>0?` · ${$$(ah)} de promos ya descontados`:""}</small></div>`:"<p>No falta nada del súper.</p>"}
+${plan.por.map(p=>acord("s"+p.s,p.s,`${p.l.length} productos${p.bajo?` · no llega al mínimo de ${$$(S.minimo[p.s])}`:""}`,$$(p.total),[...p.l].sort((x,y)=>ordenG(x.x.k)-ordenG(y.x.k)).map(y=>filaP(y,plan)).join(""))).join("")}${fr("v")}${fr("c")}
+${plan.sin.length||lib.length?acord("sin","Comprar aparte","No está en estos súper ni en el total",String(plan.sin.length+lib.length),plan.sin.map(x=>`<div class="lp"><span class="g"><b>${esc(I[x.k][0])}</b></span><button class="mini" data-a="c_ck" data-k="${x.k}">Sacar</button></div>`).join("")+lib.map(e=>`<div class="lp"><span class="g"><b>${esc(e.nombre)}</b></span>${qs("c_nx",e.n,v=>`data-v="${e.id}" data-n="${v}"`)}<button class="mini" data-a="c_ckx" data-v="${e.id}">Sacar</button></div>`).join("")):""}
+${saca.length||fuera.length?acord("saca","Sacaste","No se compra esta vez",String(saca.length+fuera.length),saca.map(k=>`<div class="lp">${pimg(k)}<span class="g"><b>${esc(I[k][0])}</b></span><button class="mini" data-a="c_ck" data-k="${k}">Volver a poner</button></div>`).join("")+fuera.map(e=>`<div class="lp"><span class="g"><b>${esc(e.nombre)}</b></span><button class="mini" data-a="c_ckx" data-v="${e.id}">Volver a poner</button></div>`).join("")):""}
+${md?`<div class="hi"><b>${md.j===0?"Hoy":md.j===1?"Mañana":"El "+DIASL[md.f.getDay()]} sale ${$$(md.gana)} menos</b><br>${md.local?`Yendo a ${md.p.sup} con ${esc(MEDIOS.find(m=>m[0]===md.p.medio)?.[1]||md.p.medio)} (${md.p.pct}%${md.p.tope?`, tope ${$$(md.p.tope)}`:""}): unos ${$$(md.t)}, sin envío.`:`Online en ${md.sups.join(" y ")}, por el descuento del banco: ${$$(md.t)}.`}</div>`:""}${pago?"":caroHtml(plan)}
+<h3>Sumar</h3>${linea("ir","Snacks",ns?"Para casa y el hospital, ya sumados":"Para casa y para el hospital",'data-k="hosp"')}${evs.map(e=>linea("ev_ir",evNom(e),`${diaLargo(Math.round((new Date(e.f+"T12:00")-fecha(0,0))/864e5))} · ${e.p+e.c} personas`,`data-k="${e.id}"`)).join("")}${linea("ev_ir",evs.length?"Otra reunión":"Cumpleaños o reunión",evs.length?"":"Arma el menú y las cantidades para todos","data-k=\"\"","man")}
+${acord("mas","Más opciones","Sobras, ticket, gastos, súper y entrega","",`${linea("n_sobro","Sobró comida","Marcá lo que queda y no se vuelve a comprar")}${linea("n_ticket","Foto del ticket","Anota lo que compraste y pagaste","","fot")}${pago?"":linea("llego","Ya llegó el pedido")}${linea("n_gasto",`${MESES[hoy().getMonth()][0].toUpperCase()+MESES[hoy().getMonth()].slice(1)}: ${$$(g.reduce((s,[,x])=>s+x.t,0))}`,"Lo que gastaron este mes")}${linea("c_cat","Catálogo","Comparar marcas y precios")}${linea("m_scan","Buscar por código de barras")}${sueltasHtml()}
+<h3>Cada cuánto</h3><div class="chips">${chip("frec","f","mes","Secos para el mes",S.frec==="mes")}${chip("frec","f","sem","Solo esta semana",S.frec!=="mes")}<button data-a="m_mas" aria-pressed="${S.promoMas!==false}">Llevar de más si la promo conviene</button></div><h3>Súper</h3><div class="chips">${chip("c_super","x","","El más barato",!S.super)}${CARGAN.map(s=>chip("c_super","x",s,s,S.super===s)).join("")}</div>${plan.por.length===2&&a.total>plan.total?`<p class="m">En dos súper ahorrás ${$$(a.total-plan.total)}.</p>`:""}${otrosSup(o)}${S.todosSup?`<p class="m">Estoy mirando también súper donde hay que cargar a mano. <button class="lk" data-a="cs_solo">Usar solo los que cargan solos</button></p>`:""}<h3>Entrega</h3><p class="m">${fechaEntrega(0)} en ${esc(zona())}. <button class="lk" data-a="dir">Cambiar dirección</button> <button class="lk" data-a="ir" data-k="perfil">Envíos y bancos</button>${previo.length?`<br>Antes de esa fecha vas a necesitar: ${esc(previo.join(", "))}.`:""}</p>${vPromos()}`)}
+<p class="nota">${vieja<1?`Precios de hoy, ${String(f).split(" ")[1]||""}.`:`Precios del ${String(f).split(" ")[0]}.`}</p>`+(!pago&&(n||lib.length)?pie("cv_ir",S.cv?.f===iso(hoy())&&S.cv.t.some(t=>t.e)?"Seguir la compra":"Comprar todo"):"")};
+vDetalle=()=>{vista="compra";return vCompra()};
+// al sacar algo, se puede deshacer ahí mismo
+document.addEventListener("click",e=>{const b=e.target.closest('[data-a="c_n"],[data-a="c_ck"]');if(!b)return;const k=b.dataset.k;if(S.tengo[k]&&I[k]&&vista==="compra"){aviso(`Saqué ${I[k][0].toLowerCase()}.`);document.getElementById("aviso")?.insertAdjacentHTML("beforeend",` <button data-a="c_ck" data-k="${k}">Deshacer</button>`)}else if(b.closest("#aviso"))document.getElementById("aviso")?.remove()});
+const vHoyEv=vHoy;vHoy=()=>{const e=evProx().find(e=>(new Date(e.f+"T12:00")-hoy())/864e5<=7);return(e?linea("ev_ir",evNom(e),`${diaLargo(Math.round((new Date(e.f+"T12:00")-fecha(0,0))/864e5))} · ${e.p+e.c} personas`,`data-k="${e.id}"`):"")+vHoyEv()};
+const drawLs=draw;draw=()=>{if(ready)evDias();drawLs()};
+document.head.insertAdjacentHTML("beforeend",`<style>.acc{background:var(--card,#2B1E2E);border:0;border-radius:16px;margin:8px 0;padding:0 14px}.acc>summary{display:flex;align-items:center;gap:10px;list-style:none;padding:12px 0;min-height:48px}.acc>summary::-webkit-details-marker{display:none}.acc>summary>span{flex:1;min-width:0}.acc>summary .ic{color:var(--mut);flex:none;transition:transform .2s}.acc[open]>summary .ic{transform:rotate(90deg)}.n_{white-space:nowrap}.in_{padding-bottom:10px}.lp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.lp .pi{width:38px;height:38px;border-radius:8px;flex:none}.lp .g{flex:1;min-width:0}.lp .g b{font-size:14px}.nb{border:0!important;background:none!important;padding:0!important;text-align:left;font-size:13.5px!important;line-height:1.25;min-height:0!important;color:inherit}.lp .ab{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.lp{align-items:flex-start}.lp .pi{margin-top:2px}.lp>.qs,.lp>.g:only-of-type{align-self:center}.nb{display:block;width:100%}.lp .qs{flex:none;gap:2px}.lp .qs button{width:32px;height:36px;min-height:36px;padding:0}.lp .qs b{min-width:20px;text-align:center;font-size:13.5px}#evf{width:160px}</style>`);
+
 // ---- avisos en el celular: eventos cortos en Google Calendar, que suenan con la app cerrada
 // S.av = {on, frz, compra, sob, cena}. Solo toca eventos que llevan la marca [changuito:…]
 const AV_TIPOS=[["frz","Sacar del freezer"],["compra","Hacer la compra"],["sob","Sobras por vencer"],["cena","Qué se cena hoy"]];
 const avPone=k=>S.av?.[k]??k!=="cena";const avCreados=new Map(),avBorrados=new Set();let avMsg="",avPend=false,avT=null,avCorre=false,avOtra=false,avFirma="";
 const AV_MARCA=/\[changuito:([^\]]+)\]/,avHora=(f,h)=>`${iso(f)}T${h}:00`;
 const PEZ_=new Set(["merluza","salmon","langostinos","atun","trucha"]);
-function aHeladera(n){const t=S.semanas.flat(),out=[];for(const m of[n+1,n+2]){const d=t[m];if(!d)continue;const al=d.com?.alm&&d.com.alm!=="sobra"&&comen(m,"alm")?rec(d.com.alm):null,ce=d.r&&!d.hecha&&porciones(t,m)>0?rec(d.r):null;
- for(const r of[al,ce]){if(!r)continue;const c=ings(r).filter(([k])=>I[k]?.[2]==="c"&&PEZ_.has(k)===(m===n+1)).map(([k])=>I[k][0].toLowerCase());if(c.length)out.push({r:r[1],n:m,c})}}return out}
+function aHeladera(n){const t=S.semanas.flat(),out=[];for(const m of[n+1,n+2]){const d=t[m];if(!d)continue;const al=d.com?.alm&&d.com.alm!=="sobra"&&comen(m,"alm")?rec(d.com.alm):null,ce=d.r&&!d.hecha&&!["libre","pedir","sobras"].includes(d.tipo)&&porciones(t,m)>0?rec(d.r):null;
+ const evs=evDe(m).flatMap(e=>e.m).map(rec);for(const r of[al,ce,...evs]){if(!r)continue;const c=ings(r).filter(([k])=>I[k]?.[2]==="c"&&PEZ_.has(k)===(m===n+1)).map(([k])=>I[k][0].toLowerCase());if(c.length)out.push({r:r[1],n:m,c})}}return out}
 function avisosQueTocan(){const out=[],t=S.semanas.flat(),h=hoyIdx(),ya=new Date(Date.now()+5*6e4);if(!S.av?.on||!S.listo)return out;
  const suma=(key,f,hora,tit,det)=>{if(new Date(avHora(f,hora)+"-03:00")>ya)out.push({key:`${key}-${iso(f)}`,ini:avHora(f,hora),tit,det})};
  for(let n=h;n<Math.min(t.length,h+(window.__nube?28:14));n++){const d=t[n],r=d.r&&!d.hecha&&porciones(t,n)>0?rec(d.r):null;
@@ -2071,6 +2158,7 @@ function avisosQueTocan(){const out=[],t=S.semanas.flat(),h=hoyIdx(),ya=new Date
   if(f<hoy()){f=diaEntrega(0);f.setDate(f.getDate()-1)}const falta=Math.round((f-hoy())/864e5);let det="Abrí Changuito, revisá y confirmá.",tit="Toca hacer la compra";
   if(falta<7){const o=optimizar(),m=o.plan.por.length&&mejorDia(o);if(m){f=new Date(hoy());f.setDate(f.getDate()+m.j);tit=`Hoy conviene comprar${m.p?" en "+m.p.sup:m.sups?" en "+m.sups.join(" y "):""}: unos ${$$(Math.round(m.gana/1000)*1000)} menos`;if(m.local)det="La promo es en el local, no online."}}
   if(falta<15)suma("compra",f,"10:00",tit,det)}
+ for(const e of evProx()){const f=new Date(e.f+"T12:00"),d=e.d.map(rec).filter(Boolean);f.setDate(f.getDate()-1);suma("ev"+e.id,f,"10:00",`Mañana: ${evNom(e)}`,d.length?`Hoy conviene hacer: ${d.map(r=>r[1]).join(", ")}.`:"Revisá que esté todo comprado.")}
  if(avPone("sob"))for(const x of S.sobras||[]){const l=new Date(x.f+"T12:00");l.setDate(l.getDate()+3);suma("sob",l,"12:00",`Último día para comer: ${x.n}`,"Está en la heladera desde hace 3 días.")}
  const j={};for(const a of out)(j[a.key]??=[]).push(a);return Object.values(j).map(l=>({...l[0],tit:l.length>1?`Último día para comer: ${l.map(a=>a.tit.split(": ")[1]).join(" y ")}`:l[0].tit}))}
 const avPay=r=>{let p=r?.payload??r;if(typeof p==="string")try{p=JSON.parse(p)}catch(e){p={}}return p||{}};
