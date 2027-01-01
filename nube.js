@@ -19,14 +19,18 @@ const sample={limits:async()=>({images:true}),json:async(texto,o={})=>{const par
  for(const model of ms)try{const r=await AI.getGenerativeModel(ai,{model,generationConfig:{responseMimeType:"application/json"}},{timeout:60000}).generateContent(partes);return JSON.parse(r.response.text())}catch(e){error=e;console.warn("Gemini",model,e.message)}
  throw error}};
 
-// ---- guardias: lee el calendario solo cuando tocan el botón
-async function fichaCal(){try{const g=JSON.parse(sessionStorage.chg_cal);if(Date.now()-g.t<50*6e4)return g.k}catch(e){}
- if(!navigator.userActivation?.isActive)throw new Error("sin toque");
- const p=prov();p.addScope("https://www.googleapis.com/auth/calendar.events.readonly");if(auth.currentUser)p.setCustomParameters({login_hint:auth.currentUser.email});
- const r=await AU.signInWithPopup(auth,p),k=AU.GoogleAuthProvider.credentialFromResult(r).accessToken;sessionStorage.chg_cal=JSON.stringify({k,t:Date.now()});return k}
-const mcp={callTool:async(_s,_t,a)=>{const k=await fichaCal(),q=new URLSearchParams({timeMin:a.startTime+"-03:00",timeMax:a.endTime+"-03:00",q:a.fullText,maxResults:"100",singleEvents:"true",orderBy:"startTime"});
- const r=await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?"+q,{headers:{Authorization:"Bearer "+k}});
- if(!r.ok){sessionStorage.removeItem("chg_cal");throw new Error("calendario "+r.status)}return{payload:{events:(await r.json()).items||[]}}}};
+// ---- calendario: lee las guardias y, si activan los avisos, pone y saca sus propios eventos
+async function fichaCal(escribe,solo){const c=escribe?"chg_calw":"chg_cal";try{const g=JSON.parse(sessionStorage[c]);if(Date.now()-g.t<50*6e4)return g.k}catch(e){}
+ if(solo||!navigator.userActivation?.isActive)throw new Error("sin toque");
+ const p=prov();p.addScope("https://www.googleapis.com/auth/calendar.events"+(escribe?".owned":".readonly"));if(auth.currentUser)p.setCustomParameters({login_hint:auth.currentUser.email});
+ const r=await AU.signInWithPopup(auth,p),k=AU.GoogleAuthProvider.credentialFromResult(r).accessToken;sessionStorage[c]=JSON.stringify({k,t:Date.now()});return k}
+const ZONA="America/Argentina/Buenos_Aires";
+const mcp={callTool:async(_s,t,a)=>{const k=await fichaCal(a.escribe,a.solo),U="https://www.googleapis.com/calendar/v3/calendars/primary/events",H={Authorization:"Bearer "+k,"Content-Type":"application/json"};let r;
+ if(t==="create_event")r=await fetch(U,{method:"POST",headers:H,body:JSON.stringify({summary:a.summary,description:a.description,start:{dateTime:a.startTime,timeZone:ZONA},end:{dateTime:a.endTime,timeZone:ZONA},transparency:"transparent",reminders:{useDefault:false,overrides:a.overrideReminders}})});
+ else if(t==="delete_event"){r=await fetch(U+"/"+encodeURIComponent(a.eventId),{method:"DELETE",headers:H});if(r.ok||r.status===404||r.status===410)return{payload:{}}}
+ else if(t==="list_events")r=await fetch(U+"?"+new URLSearchParams({timeMin:a.startTime+"-03:00",timeMax:a.endTime+"-03:00",q:a.fullText,maxResults:String(a.pageSize||100),singleEvents:"true",orderBy:"startTime"}),{headers:H});
+ else throw new Error("no disponible");
+ if(!r.ok){sessionStorage.removeItem(a.escribe?"chg_calw":"chg_cal");throw new Error("calendario "+r.status)}const j=await r.json();return{payload:t==="list_events"?{events:j.items||[]}:j}}};
 
 // ---- datos: un documento por casa (casas/{dueño}), con los campos estado3, extras, marcas y pedido
 let ref=null,datos={},hay=false;const oyentes=new Set();

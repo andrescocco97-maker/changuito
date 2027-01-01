@@ -1979,4 +1979,50 @@ document.head.insertAdjacentHTML("beforeend","<style>body .pi.vac{background:var
 if(ready)draw();
 
 if(!FT.d.yogav&&FT.d.yog)FT.d.yogav=FT.d.yog;
+
+// ---- avisos en el celular: eventos cortos en Google Calendar, que suenan con la app cerrada
+// S.av = {on, frz, compra, sob, cena}. Solo toca eventos que llevan la marca [changuito:…]
+const AV_TIPOS=[["frz","Sacar del freezer"],["compra","Hacer la compra"],["sob","Sobras por vencer"],["cena","Qué se cena hoy"]];
+const avPone=k=>S.av?.[k]??k!=="cena";const avCreados=new Map(),avBorrados=new Set();let avMsg="",avPend=false,avT=null,avCorre=false,avOtra=false,avFirma="";
+const AV_MARCA=/\[changuito:([^\]]+)\]/,avHora=(f,h)=>`${iso(f)}T${h}:00`;
+function avisosQueTocan(){const out=[],t=S.semanas.flat(),h=hoyIdx(),ya=new Date(Date.now()+5*6e4);if(!S.av?.on||!S.listo)return out;
+ const suma=(key,f,hora,tit,det)=>{if(new Date(avHora(f,hora)+"-03:00")>ya)out.push({key:`${key}-${iso(f)}`,ini:avHora(f,hora),tit,det})};
+ for(let n=h;n<Math.min(t.length,h+14);n++){const d=t[n],r=d.r&&!d.hecha&&porciones(t,n)>0?rec(d.r):null;
+  if(avPone("cena")&&r)suma("cena",fecha(0,n),"18:00",`Hoy se cena: ${r[1]}`,`${r[2]} minutos.`);
+  if(avPone("frz")&&n>h){const al=d.com?.alm&&d.com.alm!=="sobra"&&comen(n,"alm")?rec(d.com.alm):null,x=[al,r].filter(Boolean).map(q=>[q,ings(q).filter(([k])=>I[k]?.[2]==="c").map(([k])=>I[k][0].toLowerCase())]).filter(([,c])=>c.length);
+   if(x.length){const c=[...new Set(x.flatMap(([,c])=>c))];suma("frz",fecha(0,n-1),esG(n-1)?"07:00":"21:00",`Pasá a la heladera: ${c.join(" y ")}`,`Si está en el freezer. Es para ${x.map(([q])=>q[1]).join(" y ")}, del ${DIAS_[fecha(0,n).getDay()]}.`)}}}
+ if(avPone("compra")){const ult=[...Object.values(S.ultima||{}),...Object.values(S.gasto||{}).map(g=>g.f)].filter(Boolean).sort().at(-1);let f;
+  if(ult){f=new Date(String(ult).slice(0,10)+"T12:00");f.setDate(f.getDate()+(S.frec==="mes"?26:6))}else{f=diaEntrega(0);f.setDate(f.getDate()-1)}
+  if(f<hoy()){f=diaEntrega(0);f.setDate(f.getDate()-1)}const falta=Math.round((f-hoy())/864e5);let det="Abrí Changuito, revisá y confirmá.",tit="Toca hacer la compra";
+  if(falta<7){const o=optimizar(),m=o.plan.por.length&&mejorDia(o);if(m){f=new Date(hoy());f.setDate(f.getDate()+m.j);tit=`Hoy conviene comprar${m.p?" en "+m.p.sup:m.sups?" en "+m.sups.join(" y "):""}: unos ${$$(Math.round(m.gana/1000)*1000)} menos`;if(m.local)det="La promo es en el local, no online."}}
+  if(falta<15)suma("compra",f,"10:00",tit,det)}
+ if(avPone("sob"))for(const x of S.sobras||[]){const l=new Date(x.f+"T12:00");l.setDate(l.getDate()+3);suma("sob",l,"12:00",`Último día para comer: ${x.n}`,"Está en la heladera desde hace 3 días.")}
+ const j={};for(const a of out)(j[a.key]??=[]).push(a);return Object.values(j).map(l=>({...l[0],tit:l.length>1?`Último día para comer: ${l.map(a=>a.tit.split(": ")[1]).join(" y ")}`:l[0].tit}))}
+const avPay=r=>{let p=r?.payload??r;if(typeof p==="string")try{p=JSON.parse(p)}catch(e){p={}}return p||{}};
+async function avSync(toque){if(avCorre){avOtra=true;return}const quiero=avisosQueTocan(),firma=JSON.stringify(quiero);if(!toque&&firma===avFirma)return;
+ const mcp=window.claude?.use?await window.claude.use("mcp").catch(()=>null):null;if(!mcp){avMsg="Los avisos se activan desde la app abierta en Claude o con tu cuenta de Google.";if(toque)draw();return}
+ avCorre=true;const C="Google Calendar",ex=window.__nube?{escribe:true,solo:!toque}:{};
+ try{const a=new Date(hoy()),b=new Date(hoy());b.setDate(b.getDate()+45);
+  const p=avPay(await mcp.callTool(C,"list_events",{startTime:avHora(a,"00:00"),endTime:avHora(b,"00:00"),fullText:"changuito",pageSize:200,orderBy:"startTime",...ex})),ahora=Date.now(),hay=new Map(),sobra=[],vistos=new Set((p.events||[]).map(e=>e.id)),todos=[...(p.events||[]),...[...avCreados.values()].filter(e=>!vistos.has(e.id))].filter(e=>!avBorrados.has(e.id)); // el buscador de Google tarda en ver lo recién creado
+
+  for(const e of todos){const k=AV_MARCA.exec(e.description||"")?.[1];if(!k||!e.id||!(new Date(e.start?.dateTime||0)>ahora))continue;hay.has(k)?sobra.push(e.id):hay.set(k,e)}
+  const nuevos=[];for(const q of quiero){const e=hay.get(q.key);if(e&&e.summary===q.tit){hay.delete(q.key);continue}nuevos.push(q)}
+  for(const id of [...sobra,...[...hay.values()].map(e=>e.id)]){try{await mcp.callTool(C,"delete_event",{eventId:id,...ex})}catch(e){if(!/not.?found|deleted|404|410/i.test(e?.message||""))throw e}avBorrados.add(id)}
+  for(const q of nuevos){const fin=q.ini.slice(0,14)+"10:00",description=`${q.det}\n\nAviso de la app Changuito. [changuito:${q.key}]`,c=avPay(await mcp.callTool(C,"create_event",{summary:q.tit,description,startTime:q.ini,endTime:fin,availability:"AVAILABILITY_FREE",overrideReminders:[{method:"popup",minutes:0}],...ex})),id=c.id||c.event?.id;if(id)avCreados.set(id,{id,summary:q.tit,description,start:{dateTime:q.ini+"-03:00"}})}
+  avFirma=firma;avPend=false;avMsg=S.av?.on?(quiero.length?`Listo: ${quiero.length} ${quiero.length===1?"aviso":"avisos"} para las próximas dos semanas. El próximo, ${avCuando(quiero)}.`:"Activados. Por ahora no hay nada para avisar."):"Saqué los avisos que faltaban sonar."}
+ catch(e){avPend=true;if(toque)avMsg="No pude usar tu Google Calendar. Aceptá el permiso y volvé a probar.";console.warn("avisos",e?.code||"",e?.message)}
+ avCorre=false;draw();if(avOtra){avOtra=false;avSync(false)}}
+const avCuando=l=>{const q=[...l].sort((a,b)=>a.ini<b.ini?-1:1)[0];return`${diaLargo(Math.round((new Date(q.ini.slice(0,10)+"T12:00")-fecha(0,0))/864e5)).toLowerCase()} a las ${q.ini.slice(11,16)}`};
+const avHtml=()=>`<button class="sw_" data-a="v_on" role="switch" aria-checked="${!!S.av?.on}"><span><b>Avisos en el celular</b><small>Suenan desde tu Google Calendar, con la app cerrada</small></span><i></i></button>${S.av?.on?`<div class="chips">${AV_TIPOS.map(([k,x])=>chip("v_tipo","k",k,x,avPone(k))).join("")}</div>`:""}${avMsg?`<p class="m" role="status">${esc(avMsg)}</p>`:""}${S.av?.on&&avPend?`<div class="act"><button data-a="v_sync">Actualizar los avisos</button></div>`:""}`;
+const vPerfilAv=vPerfil;vPerfil=()=>vPerfilAv().replace("<h2>¿Qué no comen?</h2>",`${S.listo?`<h2>Avisos</h2>${avHtml()}`:""}<h2>¿Qué no comen?</h2>`);
+const vHoyAv=vHoy;vHoy=()=>vHoyAv()+(S.av===undefined?`<div class="hi"><b>¿Te aviso en el celular?</b><br>La noche antes, qué sacar del freezer. Y el día que conviene comprar.<div class="act"><button data-a="v_on">Activar avisos</button><button data-a="v_no">No, gracias</button></div></div>`:S.av.on&&avPend?linea("v_sync","Actualizar los avisos del celular","Cambió el menú"):avMsg&&avVer?`<p class="m" role="status">${esc(avMsg)}</p>`:"");
+let avVer=false;
+document.addEventListener("click",e=>{const b=e.target.closest('[data-a^="v_"]');if(!b)return;const{a,v}=b.dataset;
+ if(a==="v_on"){S.av={...(S.av||{}),on:!S.av?.on};avVer=true;avMsg=S.av.on?"Poniendo los avisos en tu calendario…":"Sacando los avisos…";save();avSync(true)}
+ else if(a==="v_no"){S.av={on:false};save()}
+ else if(a==="v_tipo"){S.av={...S.av,[v]:!avPone(v)};avMsg="Actualizando…";save();avSync(true)}
+ else if(a==="v_sync"){avMsg="Actualizando…";draw();avSync(true)}});
+// cada vez que cambia el menú o la compra se ponen al día solos, unos segundos después
+const drawAv=draw;draw=()=>{drawAv();if(ready&&S.av?.on&&S.listo&&!avCorre&&!avPend){clearTimeout(avT);avT=setTimeout(()=>avSync(false),6000)}};
+if(ready)draw();
 </script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script><script type="module" src="nube.js"></script></body></html>
