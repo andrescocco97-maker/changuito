@@ -14,12 +14,13 @@
    if(suma.length)o=await g(`${A}/${id}/items`,{orderItems:suma});
    S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;di("cargando",`Cargando… ${S.ok} de ${L.length}`)}
   return o}
- (async()=>{let antes=null,fallas=0;
+ (async()=>{let antes=null,fallas=0,vueltas=0;
   for(;;){let o;try{o=await g(A)}catch(e){if(++fallas>40){di("error","La página del súper no responde. Cerrá y probá de nuevo.");return}await dormir(3000);continue}
    if(exige&&!o.loggedIn){di("entrar","Entrá a tu cuenta del súper. Después sigo solo.");await dormir(2500);continue}
-   const f=firma(o);if(f===antes&&!S.ya){await dormir(2500);continue}antes=f;S.ya=false;
+   const f=firma(o);if(f===antes&&!S.ya&&++vueltas%5){await dormir(2500);continue}antes=f;S.ya=false;vueltas=0;const tenia=L.filter(x=>hay(o,x.id)>0).length;
    di("cargando",`Cargando… 0 de ${L.length}`);try{o=await poner(o)}catch(e){if(++fallas>5){di("error","El súper rechazó la carga. Probá de nuevo en un rato.");return}antes=null;await dormir(3000);continue}
-   if(!S.ok&&L.length){di("entrega","Elegí el método de entrega en la página. Después sigo solo.");continue}
+   const tiene=L.filter(x=>hay(o,x.id)>0).length,sinEntrega=exige&&o.salesChannel==="1"&&!o.shippingData?.address;
+   if(!tiene||(sinEntrega&&tiene===tenia&&tiene<L.length)){di("entrega","Elegí el método de entrega en la página. Después sigo solo.");continue}
    const mal=L.filter(x=>hay(o,x.id)<x.n),nom=[];for(const x of mal.slice(0,12)){let n=x.id;try{const r=await g(`/api/catalog_system/pub/products/search?fq=skuId:${x.id}`);n=r[0]?.productName||n}catch(e){}nom.push(n+(hay(o,x.id)?` (hay ${hay(o,x.id)} de ${x.n})`:""))}
    S.faltan=nom;S.total=Math.round(o.value/100);S.carrito=o.items.length;S.fin=true;
    di("listo",`${S.ok} de ${L.length} cargados${nom.length?". Faltó: "+nom.join(", "):""}. Total $${S.total.toLocaleString("es-AR")}.`);
