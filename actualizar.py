@@ -2,11 +2,13 @@
 import json,subprocess,time,datetime
 from concurrent.futures import ThreadPoolExecutor
 H={"Carrefour":("www.carrefour.com.ar",1),"Día":("diaonline.supermercadosdia.com.ar",1),"Jumbo":("www.jumbo.com.ar",32),"Changomás":("www.masonline.com.ar",1),"Vea":("www.vea.com.ar",34),"Disco":("www.disco.com.ar",33)}
+# sucursal que entrega en casa: en estos súper cada una tiene su precio
+SUC={"Jumbo":"jumboargentinaj5204lomas","Disco":"jumboargentinad112"}
 P=json.loads(open('precios.js').read().split('=',1)[1].rstrip().rstrip(';'))
 prods={e:v for it in P["items"].values() for e,v in it["v"].items() if v.get("i")}
 def total(j):
     e,s,q=j;i=prods[e]["i"][s];h,sc=H[s]
-    body=json.dumps({"items":[{"id":i[0],"quantity":q,"seller":i[1]}],"country":"ARG","postalCode":"1828"})
+    body=json.dumps({"items":[{"id":i[0],"quantity":q,"seller":SUC.get(s,i[1])}],"country":"ARG","postalCode":"1828","geoCoordinates":[-58.397,-34.744]})
     for a in range(2):
         r=subprocess.run(["curl","-s","-m","25","-X","POST",f"https://{h}/api/checkout/pub/orderForms/simulation?sc={sc}","-H","Content-Type: application/json","-d",body],capture_output=True,text=True).stdout
         try:
@@ -37,7 +39,7 @@ print("promos",len(cp),"con tope menor a 24:",sum(c<24 for c in caps.values()))
 # cuántas unidades dejan llevar: pido 12 y miro cuántas dan
 def hay(j):
     e,s=j;i=prods[e]["i"][s];h,sc=H[s]
-    body=json.dumps({"items":[{"id":i[0],"quantity":12,"seller":i[1]}],"country":"ARG","postalCode":"1828"})
+    body=json.dumps({"items":[{"id":i[0],"quantity":12,"seller":SUC.get(s,i[1])}],"country":"ARG","postalCode":"1828","geoCoordinates":[-58.397,-34.744]})
     r=subprocess.run(["curl","-s","-m","25","-X","POST",f"https://{h}/api/checkout/pub/orderForms/simulation?sc={sc}","-H","Content-Type: application/json","-d",body],capture_output=True,text=True).stdout
     try: n=sum(y["quantity"] for y in json.loads(r)["items"] if y.get("availability")=="available");return n if 0<n<12 else 0
     except Exception: return 0
