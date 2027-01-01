@@ -15,7 +15,8 @@ async function parte(f){const im=await createImageBitmap(f),k=Math.min(1,1600/Ma
  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
  return{inlineData:{mimeType:"image/jpeg",data:c.toDataURL("image/jpeg",.85).split(",")[1]}}}
 const sample={limits:async()=>({images:true}),json:async(texto,o={})=>{const partes=[texto,...await Promise.all((o.images||[]).map(parte))];let error;
- for(const model of ["gemini-3.8-flash","gemini-3.5-flash-lite"])try{const r=await AI.getGenerativeModel(ai,{model,generationConfig:{responseMimeType:"application/json"}}).generateContent(partes);return JSON.parse(r.response.text())}catch(e){error=e;console.warn("Gemini",model,e.message)}
+ const ms=["gemini-3.8-flash","gemini-3.5-flash-lite"];if(o.rapido)ms.reverse();
+ for(const model of ms)try{const r=await AI.getGenerativeModel(ai,{model,generationConfig:{responseMimeType:"application/json"}},{timeout:60000}).generateContent(partes);return JSON.parse(r.response.text())}catch(e){error=e;console.warn("Gemini",model,e.message)}
  throw error}};
 
 // ---- guardias: lee el calendario solo cuando tocan el botón
