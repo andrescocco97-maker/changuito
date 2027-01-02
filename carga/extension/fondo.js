@@ -12,7 +12,7 @@ chrome.runtime.onMessage.addListener((m,s,ok)=>{(async()=>{
   const t=await chrome.tabs.create({url:"https://"+h+"/"});await pone("c"+t.id,{s:m.s,L:m.L.map(x=>({id:x.id,n:+x.n})),D:m.D||{},app:s.tab.id,ts:Date.now()});return{ok:1}}
  const p=dePag(s);if(!p||!s.tab)return null;const k="c"+s.tab.id,c=await lee(k);if(!c||T[c.s]!==p[1]||Date.now()-c.ts>45*6e4)return null;
  if(m.t==="hola"){if(c.listo){if(c.visto)return null;c.visto=1;await pone(k,c);return{txt:c.txt}}
-  await chrome.scripting.executeScript({target:{tabId:s.tab.id},world:"MAIN",files:["motor.js"]});await chrome.scripting.executeScript({target:{tabId:s.tab.id},world:"MAIN",func:(L,D)=>window.__chgCargar(L,true,D),args:[c.L,c.D]});return null}
+  await chrome.scripting.executeScript({target:{tabId:s.tab.id},world:"MAIN",files:["motor.js"]});await chrome.scripting.executeScript({target:{tabId:s.tab.id},world:"MAIN",func:(L,D)=>window.__chgCargar(L,true,D),args:[c.L,{...c.D,sigue:1}]});return null}
  if(m.t==="estado"){c.txt=m.txt;if(m.fin&&m.f==="listo"){c.listo=1;c.D={}}await pone(k,c);chrome.tabs.sendMessage(c.app,{t:"estado",s:c.s,f:m.f,txt:m.txt,fin:m.fin,total:m.total}).catch(()=>{})}
  return null})().then(ok,e=>ok({error:String(e&&e.message||e)}));return true});
 chrome.tabs.onRemoved.addListener(id=>chrome.storage.session.remove("c"+id));

@@ -43,26 +43,35 @@ window.__chgCargar=
    if(suma.length)o=await g(`${A}/${id}/items`,{orderItems:suma});
    S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;di("cargando",`Cargando… ${S.ok} de ${L.length}`)}
   return o}
- (async()=>{let antes=null,fallas=0,vueltas=0;
+ // Carrefour solo deja pagar si se entra con el botón "Continuar" de su propio carrito: se toca ese y se sigue en la página que abre
+ const cf=/carrefour/.test(location.hostname),PASO="chgpaso",paso=()=>{try{const p=JSON.parse(sessionStorage[PASO]||"null");return p&&Date.now()-p.ts<6e5&&p.l===JSON.stringify(L)?p:null}catch(e){return null}};
+ const aPagar=()=>/^\/checkout/.test(location.pathname);
+ async function continuar(){di("entrega","Pasando al pago…");for(let i=0,visto=0;i<90;i++){const b=[...document.querySelectorAll("#proceed-to-checkout")].find(x=>x.offsetParent&&!x.disabled);if(b){if(visto%18===5)b.click();visto++}await dormir(1000)}
+  S.fin=true;S.total=paso()?.t||0;try{delete sessionStorage[PASO]}catch(e){}di("listo","El carrito está cargado. Tocá “Continuar”, elegí el horario y pagá.")}
+ (async()=>{let antes=null,fallas=0,vueltas=0;const viene=cf?(aPagar()&&/orderFormId=/.test(location.search)?{t:0}:paso()):null;if(viene&&!aPagar())return continuar();
   for(;;){let o;try{o=await g(A)}catch(e){if(++fallas>40){di("error","La página del súper no responde. Cerrá y probá de nuevo.");return}await dormir(3000);continue}
    if(exige&&!o.loggedIn){entrar();await dormir(2500);continue}
+   if(viene){const id=new URLSearchParams(location.search).get("orderFormId");if(id&&/^[a-f0-9]{32}$/.test(id))try{o=await g(`${A}/${id}`)}catch(e){}try{delete sessionStorage[PASO]}catch(e){}S.ok=L.filter(x=>hay(o,x.id)>=x.n).length}
+   else{
    const f=firma(o);if(f===antes&&!S.ya&&++vueltas%5){await dormir(2500);continue}antes=f;S.ya=false;vueltas=0;const tenia=L.filter(x=>hay(o,x.id)>0).length;
    if(exige&&!suc){di("cargando","Buscando la sucursal que te entrega…");const a=destino(o);suc=await sucursal(a).catch(()=>D.suc||"");if(suc==="no"){S.fin=true;di("error",`Este súper no hace envíos a ${a?.city||D.ciudad||"esa dirección"}. Elegí otro en Changuito.`);return}}
    di("cargando",`Cargando… 0 de ${L.length}`);try{o=await poner(o)}catch(e){if(++fallas>5){di("error","El súper rechazó la carga. Probá de nuevo en un rato.");return}antes=null;await dormir(3000);continue}
    const tiene=L.filter(x=>hay(o,x.id)>0).length,sinEntrega=exige&&o.salesChannel==="1"&&!o.shippingData?.address;
    if(L.length&&(!tiene||(sinEntrega&&tiene===tenia&&tiene<L.length))){di("entrega","Elegí el método de entrega en la página. Después sigo solo.");continue}
+   }
    const mal=L.filter(x=>hay(o,x.id)<x.n),nom=[];for(const x of mal.slice(0,12)){let n=x.id;try{const r=await g(`/api/catalog_system/pub/products/search?fq=skuId:${x.id}`);n=r[0]?.productName||n}catch(e){}nom.push(n+(hay(o,x.id)?` (hay ${hay(o,x.id)} de ${x.n})`:""))}
    const falto=nom.length?" Faltó: "+nom.join(", ")+".":"";
    if(!o.loggedIn&&!D.anon){S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;entrar();S.txt=`${S.ok} de ${L.length} en el carrito. `+S.txt;if(caja)caja.textContent=S.txt;await dormir(3000);continue}
    di("entrega","Poniendo tu dirección y el horario…");let e={};try{e=await entrega(o);if(e.o)o=e.o}catch(x){e={falta:"entrega"}}
    if(e.nada){S.fin=true;di("error",`Este súper no entrega en ${e.a.city||"esa dirección"}. Elegí otro en Changuito.`);return}
+   if(cf&&!viene&&!e.falta&&D.sigue){try{sessionStorage[PASO]=JSON.stringify({ts:Date.now(),l:JSON.stringify(L),t:Math.round(o.value/100)})}catch(x){}di("entrega","Pasando al pago…");await dormir(600);location.href="/?openMinicart";return}
    S.faltan=nom;S.total=Math.round(o.value/100);S.carrito=o.items.length;S.fin=true;
    let p=o.clientProfileData;const U=D.yo;if(U&&U.email&&!(p&&p.firstName&&p.document&&p.phone)){try{o=await g(`${A}/${o.orderFormId}/attachments/clientProfileData`,{email:(o.loggedIn&&p&&p.email)||U.email,firstName:U.nombre,lastName:U.apellido,documentType:"dni",document:String(U.dni).replace(/\D/g,""),phone:"+54"+String(U.tel).replace(/\D/g,"").replace(/^(54|0)/,""),isCorporate:false});p=o.clientProfileData}catch(e){}}
    const datos=p&&p.firstName&&p.document&&p.phone;
    const t=`${S.ok} de ${L.length} cargados.${falto}${e.sin?.length?" No llegan a tu zona: "+e.sin.join(", ")+".":""}`;
    if(e.falta)di("listo",t+` Total $${S.total.toLocaleString("es-AR")}. ${e.falta==="entrega"?"Elegí la entrega y pagá.":"Falta tu dirección: cargala en el súper, queda guardada."}`);
-   else di("listo",t+` Va a ${e.a.street} ${e.a.number||""}${e.v?", "+cuando(e.v):""}. Total $${S.total.toLocaleString("es-AR")} con envío. ${datos?"Revisá y pagá.":"Completá tus datos una vez y pagá."}`);
+   else di("listo",t+` Va a ${e.a.street} ${e.a.number||""}${e.v?", "+cuando(e.v):""}. Total $${S.total.toLocaleString("es-AR")} con envío. ${cf&&!viene?"Tocá “Continuar”, revisá el horario y pagá.":datos?"Revisá y pagá.":"Completá tus datos una vez y pagá."}`);
    S.fase=e.falta||!datos?"datos":"pago";
-   await dormir(ui?2500:4000);location.href=e.falta?"/checkout/#/shipping":datos?"/checkout/#/payment":"/checkout/#/profile";return}
+   await dormir(ui?2500:4000);if(cf&&!viene){location.href="/?openMinicart";return}if(viene){location.hash=e.falta?"#/shipping":datos?"#/payment":"#/profile";location.reload();return}location.href=e.falta?"/checkout/#/shipping":datos?"/checkout/#/payment":"/checkout/#/profile";return}
  })()
 })
