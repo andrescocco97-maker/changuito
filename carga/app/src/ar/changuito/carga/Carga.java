@@ -6,7 +6,7 @@ public class Carga extends Activity{
  static final String APP="https://andrescocco97-maker.github.io/changuito/";
  static final Map<String,String> T=new LinkedHashMap<>();
  static{T.put("Carrefour","www.carrefour.com.ar");T.put("Día","diaonline.supermercadosdia.com.ar");T.put("Changomás","www.masonline.com.ar");T.put("Vea","www.vea.com.ar");T.put("Jumbo","www.jumbo.com.ar");T.put("Disco","www.disco.com.ar");}
- WebView w;TextView txt;Button volver,otra,datos;ProgressBar pb;String js="",host="",lista="[]",sup="",zona="{}";long total=0;boolean listo=true;final Handler h=new Handler(Looper.getMainLooper());
+ WebView w;TextView txt;Button volver,otra,datos;ProgressBar pb;String js="",host="",lista="[]",sup="",zona="{}",falta="";long total=0;boolean listo=true;final Handler h=new Handler(Looper.getMainLooper());
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  Button boton(String t,boolean f){Button b=new Button(this);b.setText(t);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(f?0xFF1E1420:0xFFFFC53D);b.setBackgroundColor(f?0xFFFFC53D:0x00000000);b.setMinHeight(dp(44));return b;}
  @Override protected void onCreate(Bundle s){super.onCreate(s);
@@ -15,8 +15,8 @@ public class Carga extends Activity{
   LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(16),dp(8),dp(16),dp(6));
   txt=new TextView(this);txt.setTextColor(0xFFF8EFE6);txt.setTextSize(15);txt.setMaxLines(6);t.addView(txt);
   LinearLayout f=new LinearLayout(this);volver=boton("Volver a Changuito",false);otra=boton("Cargar de nuevo",false);datos=boton("Mis datos",false);f.addView(volver);f.addView(otra);f.addView(datos);datos.setOnClickListener(v->misDatos(false));t.addView(f);
-  volver.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(APP+(total>0?"?hecho="+Uri.encode(sup)+"&t="+total:""))));}catch(Exception e){finish();}});
-  otra.setOnClickListener(v->{if(host.isEmpty())return;listo=false;total=0;w.loadUrl("https://"+host+"/");di("Abriendo "+sup+"…");});
+  volver.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(APP+(total>0?"?hecho="+Uri.encode(sup)+"&t="+total+(falta.matches("[0-9._]{1,900}")?"&no="+falta:""):""))));}catch(Exception e){finish();}});
+  otra.setOnClickListener(v->{if(host.isEmpty())return;listo=false;total=0;falta="";w.loadUrl("https://"+host+"/");di("Abriendo "+sup+"…");});
   r.addView(t);pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);r.addView(pb,new LinearLayout.LayoutParams(-1,dp(3)));
   w=new WebView(this);r.addView(w,new LinearLayout.LayoutParams(-1,0,1));setContentView(r);
   WebSettings c=w.getSettings();c.setJavaScriptEnabled(true);c.setDomStorageEnabled(true);c.setAllowFileAccess(false);c.setAllowContentAccess(false);c.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -27,7 +27,7 @@ public class Carga extends Activity{
     if(!q.hasGesture()&&!q.isForMainFrame())return true;
     try{Intent i;if("intent".equals(e)){i=Intent.parseUri(u.toString(),Intent.URI_INTENT_SCHEME);i.setComponent(null);i.setSelector(null);i.addCategory(Intent.CATEGORY_BROWSABLE);}else i=new Intent(Intent.ACTION_VIEW,u);startActivity(i);}catch(Exception x){Toast.makeText(Carga.this,"No encontré la app para abrir eso",Toast.LENGTH_LONG).show();}return true;}
    @Override public void onPageFinished(WebView v,String u){meter();}});
-  if(s!=null){host=s.getString("host","");lista=s.getString("lista","[]");zona=s.getString("zona","{}");total=s.getLong("total",0);sup=s.getString("sup","");listo=s.getBoolean("listo",true);w.restoreState(s);di(s.getString("txt",""));}
+  if(s!=null){host=s.getString("host","");lista=s.getString("lista","[]");zona=s.getString("zona","{}");falta=s.getString("falta","");total=s.getLong("total",0);sup=s.getString("sup","");listo=s.getBoolean("listo",true);w.restoreState(s);di(s.getString("txt",""));}
   else abrir(getIntent());
   h.postDelayed(mira,1500);}
  void di(String t){txt.setText(t);otra.setVisibility(host.isEmpty()?View.GONE:View.VISIBLE);}
@@ -40,7 +40,7 @@ public class Carga extends Activity{
     if(g!=null&&g.matches("-\\d{1,2}(\\.\\d{1,6})?,-\\d{1,2}(\\.\\d{1,6})?")){String[] q=g.split(",");z.put("geo",new JSONArray().put(Double.parseDouble(q[0])).put(Double.parseDouble(q[1])));}
     if(b!=null&&b.matches("[a-z0-9]{3,60}"))z.put("suc",b);}
    if(d!=null&&d.matches("[0-6]"))z.put("dia",Integer.parseInt(d));zona=z.toString();}catch(JSONException e){zona="{}";}
-  sup=s;host=T.get(s);total=0;if(!pref().getBoolean("vio",false)){misDatos(true);return;}ir();}
+  sup=s;host=T.get(s);total=0;falta="";if(!pref().getBoolean("vio",false)){misDatos(true);return;}ir();}
  void ir(){if(host.isEmpty())return;listo=false;di("Abriendo "+sup+"…");w.loadUrl("https://"+host+"/");}
  // los datos quedan en la memoria privada de la app; solo se escriben en el formulario del súper si la cuenta no los tiene
  SharedPreferences pref(){return getSharedPreferences("datos",MODE_PRIVATE);}
@@ -57,9 +57,9 @@ public class Carga extends Activity{
  boolean enTienda(){String u=w.getUrl();return u!=null&&!host.isEmpty()&&host.equals(Uri.parse(u).getHost())&&"https".equals(Uri.parse(u).getScheme());}
  void meter(){if(listo||!enTienda())return;w.evaluateJavascript("("+js.replaceFirst("(?s)^//[^\\n]*\\n","").trim()+")("+lista+",false,"+opciones()+")",null);}
  final Runnable mira=new Runnable(){public void run(){h.postDelayed(this,1200);if(listo||!enTienda())return;
-  w.evaluateJavascript("window.__chg?JSON.stringify({f:__chg.f,t:__chg.txt,n:__chg.total||0}):''",v->{if(listo||v==null||v.length()<5){if(!listo)meter();return;}
-   try{JSONObject o=new JSONObject((String)new JSONTokener(v).nextValue());String f=o.getString("f"),t=o.getString("t");if(f.equals("listo")){listo=true;total=o.optLong("n",0);CookieManager.getInstance().flush();}di(sup+": "+t);}catch(Exception e){}});}};
- @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);w.saveState(b);b.putString("host",host);b.putString("lista",lista);b.putString("zona",zona);b.putLong("total",total);b.putString("sup",sup);b.putBoolean("listo",listo);b.putString("txt",txt.getText().toString());}
+  w.evaluateJavascript("window.__chg?JSON.stringify({f:__chg.f,t:__chg.txt,n:__chg.total||0,x:__chg.falta||''}):''",v->{if(listo||v==null||v.length()<5){if(!listo)meter();return;}
+   try{JSONObject o=new JSONObject((String)new JSONTokener(v).nextValue());String f=o.getString("f"),t=o.getString("t");if(f.equals("listo")){listo=true;total=o.optLong("n",0);falta=o.optString("x","");CookieManager.getInstance().flush();}di(sup+": "+t);}catch(Exception e){}});}};
+ @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);w.saveState(b);b.putString("host",host);b.putString("lista",lista);b.putString("zona",zona);b.putString("falta",falta);b.putLong("total",total);b.putString("sup",sup);b.putBoolean("listo",listo);b.putString("txt",txt.getText().toString());}
  @Override public void onBackPressed(){if(w.canGoBack())w.goBack();else super.onBackPressed();}
  @Override protected void onDestroy(){h.removeCallbacksAndMessages(null);super.onDestroy();}
 }

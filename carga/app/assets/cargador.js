@@ -3,10 +3,12 @@
  if(window.__chg&&!window.__chg.fin)return;
  const S=window.__chg={f:"inicio",txt:"Preparando la carga…",ok:0,de:L.length,fin:false,ya:false},A="/api/checkout/pub/orderForm",dormir=t=>new Promise(r=>setTimeout(r,t));
  const exige=/(vea|jumbo|disco)\.com\.ar$/.test(location.hostname); // estos piden entrar a la cuenta antes de cargar
- let caja=null;const di=(f,txt)=>{S.f=f;S.txt=txt;try{window.postMessage({chg:"estado",f,txt,fin:S.fin,total:S.total||0},location.origin)}catch(e){}if(!ui)return;if(!caja||!caja.isConnected){caja=document.createElement("div");caja.style.cssText="position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:480px;margin:auto;background:#1E1420;color:#F8EFE6;font:500 16px/1.35 system-ui;padding:14px 16px;border-radius:14px;box-shadow:0 6px 24px #0008";(document.body||document.documentElement).appendChild(caja)}caja.textContent=txt};
+ let caja=null;const di=(f,txt)=>{S.f=f;S.txt=txt;try{window.postMessage({chg:"estado",f,txt,fin:S.fin,total:S.total||0,falta:S.falta||""},location.origin)}catch(e){}if(!ui)return;if(!caja||!caja.isConnected){caja=document.createElement("div");caja.style.cssText="position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:480px;margin:auto;background:#1E1420;color:#F8EFE6;font:500 16px/1.35 system-ui;padding:14px 16px;border-radius:14px;box-shadow:0 6px 24px #0008";(document.body||document.documentElement).appendChild(caja)}caja.textContent=txt};
  const g=async(u,b)=>{const r=await fetch(u,{method:b?"POST":"GET",credentials:"include",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined,signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error(r.status);return r.json()};
  const firma=o=>[o.loggedIn,o.salesChannel,o.shippingData?.address?.postalCode,(o.shippingData?.selectedAddresses||[]).length].join("|");
- const hay=(o,id)=>(o.items||[]).filter(i=>i.id===id).reduce((a,i)=>a+i.quantity,0);
+ const sinS=i=>/withoutStock|unavailable/i.test(i.availability||""),pues=(o,id)=>(o.items||[]).filter(i=>i.id===id).reduce((a,i)=>a+i.quantity,0);
+ // lo que el súper marca sin stock no cuenta como cargado, aunque figure en el carrito
+ const hay=(o,id)=>(o.items||[]).filter(i=>i.id===id&&!sinS(i)).reduce((a,i)=>a+i.quantity,0);
  let toques=0,prox=0;const login=()=>[...document.querySelectorAll('[class*="vtex-login"] input,[class*="vtex-login"] [class*="ptionsListItem"],input[type="password"]')].some(x=>x.offsetParent);
  const entrar=()=>{di("entrar",exige?"Entrá a tu cuenta (ícono de la persona). Es una sola vez: después sigo solo hasta el pago.":"Entrá a tu cuenta. Es una sola vez: después sigo solo hasta el pago.");
   if(!exige){let ya;try{ya=sessionStorage.chglog;sessionStorage.chglog=1}catch(e){}if(!ya&&!/login/.test(location.pathname)&&!login())setTimeout(()=>location.href="/login?returnUrl=%2F",1800);return}
@@ -33,16 +35,17 @@
   o=await g(`${A}/${id}/attachments/shippingData`,{selectedAddresses:[a]});
   const li=o.shippingData?.logisticsInfo||[],en=li.map(x=>(x.slas||[]).filter(envio).sort((p,q)=>p.price-q.price)[0]),sin=li.filter((x,i)=>!en[i]).map(x=>o.items[x.itemIndex]?.name).filter(Boolean);
   if(!en.some(Boolean))return{o,a,nada:true};
-  const con=en.filter(z=>z&&(z.availableDeliveryWindows||[]).length);let v=null;if(con.length){const c=con[0].availableDeliveryWindows.filter(w=>new Date(w.startDateUtc)>new Date()&&con.every(z=>z.availableDeliveryWindows.some(y=>y.startDateUtc===w.startDateUtc)));v=(D.dia>=0&&c.find(w=>new Date(w.startDateUtc).getDay()===+D.dia&&new Date(w.startDateUtc)-new Date()<8*864e5))||c[0]||null}
+  const con=en.filter(z=>z&&(z.availableDeliveryWindows||[]).length);let v=null;if(con.length){const c=con[0].availableDeliveryWindows.filter(w=>new Date(w.startDateUtc)-AHORA>0&&con.every(z=>z.availableDeliveryWindows.some(y=>y.startDateUtc===w.startDateUtc)));v=(D.dia>=0&&c.find(w=>new Date(w.startDateUtc).getUTCDay()===+D.dia&&new Date(w.startDateUtc)-AHORA<8*864e5))||c[0]||null}
   const s0=(o.shippingData.selectedAddresses||[])[0]||{},sel={...s0,...Object.fromEntries(Object.entries(a).filter(([,x])=>x!=null&&x!=="")),addressId:s0.addressId||a.addressId};
   o=await g(`${A}/${id}/attachments/shippingData`,{selectedAddresses:[sel],logisticsInfo:li.map((x,i)=>({itemIndex:x.itemIndex,addressId:sel.addressId,selectedSla:en[i]?en[i].id:null,selectedDeliveryChannel:en[i]?"delivery":null,deliveryWindow:en[i]&&v&&(en[i].availableDeliveryWindows||[]).find(w=>w.startDateUtc===v.startDateUtc)||null}))});
   // Carrefour anota aparte cómo se entrega; es lo mismo que guarda su propia página al elegirlo
   if(/carrefour/.test(location.hostname)){try{const r=await fetch(`${A}/${id}/customData/region-data`,{method:"PUT",credentials:"include",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({pickupFriendlyName:"null",selectedDeliveryChannel:"delivery",salesChannel:String(o.salesChannel||"1"),regionLocatorStatus:"finished",regionId:"null",selectedAddress:JSON.stringify((o.shippingData.selectedAddresses||[])[0]||sel)})});if(r.ok)o=await r.json();localStorage.selectedDeliveryChannel="delivery";localStorage.activeDeliveryChannel="delivery"}catch(e){}}
   return{o,a:sel,v,sin}}
- const cuando=v=>{const a=new Date(v.startDateUtc),b=new Date(v.endDateUtc),h=x=>x.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",hour12:false});return a.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"numeric"})+" de "+h(a)+" a "+h(b)};
+ const AHORA=Date.now()-3*36e5;
+ const cuando=v=>{const a=new Date(v.startDateUtc),b=new Date(v.endDateUtc),h=x=>x.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"UTC"});return a.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"numeric",timeZone:"UTC"})+" de "+h(a)+" a "+h(b)};
  async function poner(o){const id=o.orderFormId;
   for(let p=0;p<L.length;p+=8){const t=L.slice(p,p+8),sube=[],suma=[];
-   for(const x of t){const i=o.items.findIndex(i=>i.id===x.id);if(i>=0&&suc&&o.items[i].seller!==suc){sube.push({index:i,quantity:0});suma.push({id:x.id,quantity:x.n,seller:suc})}else if(i>=0){if(hay(o,x.id)<x.n)sube.push({index:i,quantity:o.items[i].quantity+x.n-hay(o,x.id)})}else suma.push({id:x.id,quantity:x.n,seller:suc||x.v||"1"})}
+   for(const x of t){const i=o.items.findIndex(i=>i.id===x.id);if(i>=0&&suc&&o.items[i].seller!==suc){sube.push({index:i,quantity:0});suma.push({id:x.id,quantity:x.n,seller:suc})}else if(i>=0){const p=pues(o,x.id);if(p!==x.n&&!sinS(o.items[i]))sube.push({index:i,quantity:Math.max(0,o.items[i].quantity+x.n-p)})}else suma.push({id:x.id,quantity:x.n,seller:suc||x.v||"1"})}
    if(sube.length)o=await g(`${A}/${id}/items/update`,{orderItems:sube});
    if(suma.length)o=await g(`${A}/${id}/items`,{orderItems:suma});
    S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;di("cargando",`Cargando… ${S.ok} de ${L.length}`)}
@@ -63,7 +66,11 @@
    const tiene=L.filter(x=>hay(o,x.id)>0).length,sinEntrega=exige&&o.salesChannel==="1"&&!o.shippingData?.address;
    if(L.length&&(!tiene||(sinEntrega&&tiene===tenia&&tiene<L.length))){di("entrega","Elegí el método de entrega en la página. Después sigo solo.");continue}
    }
+   // sin stock: se sacan del carrito, porque traban el pago
+   const fuera=o.items.map((i,n)=>sinS(i)&&L.some(x=>x.id===i.id)?{index:n,quantity:0}:0).filter(Boolean);
    const mal=L.filter(x=>hay(o,x.id)<x.n),nom=[];for(const x of mal.slice(0,12)){let n=x.id;try{const r=await g(`/api/catalog_system/pub/products/search?fq=skuId:${x.id}`);n=r[0]?.productName||n}catch(e){}nom.push(n+(hay(o,x.id)?` (hay ${hay(o,x.id)} de ${x.n})`:""))}
+   const falta_=mal.map(x=>x.id+"."+(x.n-hay(o,x.id))).join("_");
+   if(fuera.length)try{o=await g(`${A}/${o.orderFormId}/items/update`,{orderItems:fuera})}catch(e){}
    const falto=nom.length?" Faltó: "+nom.join(", ")+".":"";
    if(!o.loggedIn&&!D.anon){S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;entrar();S.txt=`${S.ok} de ${L.length} en el carrito. `+S.txt;if(caja)caja.textContent=S.txt;await dormir(3000);continue}
    di("entrega","Poniendo tu dirección y el horario…");let e={};
@@ -72,13 +79,14 @@
    for(let i=0;i<3;i++){try{e=await entrega(o);if(e.o)o=e.o;break}catch(x){e={falta:"entrega"};await dormir(3000);try{o=await g(`${A}/${o.orderFormId}`)}catch(y){}}}
    if(e.nada){S.fin=true;di("error",`Este súper no entrega en ${e.a.city||"esa dirección"}. Elegí otro en Changuito.`);return}
    if(cf&&!viene&&!e.falta&&D.sigue){try{sessionStorage[PASO]=JSON.stringify({ts:Date.now(),l:JSON.stringify(L),t:Math.round(o.value/100)})}catch(x){}di("entrega","Pasando al pago…");await dormir(600);location.href="/?openMinicart";return}
-   S.faltan=nom;S.total=Math.round(o.value/100);S.carrito=o.items.length;S.fin=true;
+   S.faltan=nom;S.falta=falta_;S.total=Math.round(o.value/100);S.carrito=o.items.length;
    let p=o.clientProfileData;const U=D.yo;if(U&&U.email&&!(p&&p.firstName&&p.document&&p.phone)){try{o=await g(`${A}/${o.orderFormId}/attachments/clientProfileData`,{email:(o.loggedIn&&p&&p.email)||U.email,firstName:U.nombre,lastName:U.apellido,documentType:"dni",document:String(U.dni).replace(/\D/g,""),phone:"+54"+String(U.tel).replace(/\D/g,"").replace(/^(54|0)/,""),isCorporate:false});p=o.clientProfileData}catch(e){}}
    const datos=p&&p.firstName&&p.document&&p.phone;
-   const t=`${S.ok} de ${L.length} cargados.${falto}${e.sin?.length?" No llegan a tu zona: "+e.sin.join(", ")+".":""}`;
+   const t=`${L.length-mal.length} de ${L.length} cargados.${falto}${e.sin?.length?" No llegan a tu zona: "+e.sin.join(", ")+".":""}`;
+   S.fin=true;
    if(e.falta)di("listo",t+` Total $${S.total.toLocaleString("es-AR")}. ${e.falta==="entrega"?"Elegí la entrega y pagá.":"Falta tu dirección: cargala en el súper, queda guardada."}`);
-   else di("listo",t+` Va a ${e.a.street} ${e.a.number||""}${e.v?", "+cuando(e.v):""}. Total $${S.total.toLocaleString("es-AR")} con envío. ${cf&&!viene?"Tocá “Continuar”, revisá el horario y pagá.":datos?"Revisá y pagá.":"Completá tus datos una vez y pagá."}`);
+   else di("listo",t+` Va a ${e.a.street} ${e.a.number||""}${e.v?", "+cuando(e.v):""}. Total $${S.total.toLocaleString("es-AR")} con envío. ${cf&&!viene?"Tocá “Continuar”, revisá el horario y pagá.":datos?(viene?"Confirmá la entrega, elegí quién recibe y pagá.":"Revisá y pagá."):"Completá tus datos una vez y pagá."}`);
    S.fase=e.falta||!datos?"datos":"pago";
-   await dormir(ui?2500:4000);if(cf&&!viene){location.href="/?openMinicart";return}if(viene){location.hash=e.falta?"#/shipping":datos?"#/payment":"#/profile";location.reload();return}location.href=e.falta?"/checkout/#/shipping":datos?"/checkout/#/payment":"/checkout/#/profile";return}
+   await dormir(ui?2500:4000);if(cf&&!viene){location.href="/?openMinicart";return}if(viene){try{if(!localStorage.withoutStock)localStorage.withoutStock="S"}catch(x){}location.hash=e.falta?"#/shipping":datos?"#/payment":"#/profile";location.reload();return}location.href=e.falta?"/checkout/#/shipping":datos?"/checkout/#/payment":"/checkout/#/profile";return}
  })().catch(()=>{S.fin=true;di("error","Se cortó la carga. Tocá “Cargar de nuevo” o volvé a cargar desde Changuito.")})
 })

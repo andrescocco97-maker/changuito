@@ -1,4 +1,4 @@
-{"manifest_version":3,"name":"Changuito","version":"1.1","description":"Carga los carritos de Changuito en cada súper y te deja en el pago. Nunca paga por vos.",
+{"manifest_version":3,"name":"Changuito","version":"1.2","description":"Carga los carritos de Changuito en cada súper y te deja en el pago. Nunca paga por vos.",
 "icons":{"192":"icono.png"},"permissions":["storage","scripting"],
 "host_permissions":["https://www.carrefour.com.ar/*","https://diaonline.supermercadosdia.com.ar/*","https://www.masonline.com.ar/*","https://www.vea.com.ar/*","https://www.jumbo.com.ar/*","https://www.disco.com.ar/*"],
 "background":{"service_worker":"fondo.js"},
