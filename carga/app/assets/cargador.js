@@ -3,8 +3,8 @@
  if(window.__chg&&!window.__chg.fin)return;
  const S=window.__chg={f:"inicio",txt:"Preparando la carga…",ok:0,de:L.length,fin:false,ya:false},A="/api/checkout/pub/orderForm",dormir=t=>new Promise(r=>setTimeout(r,t));
  const exige=/(vea|jumbo|disco)\.com\.ar$/.test(location.hostname); // estos piden entrar a la cuenta antes de cargar
- let caja=null;const di=(f,txt)=>{S.f=f;S.txt=txt;try{window.postMessage({chg:"estado",f,txt,fin:S.fin,total:S.total||0},location.origin)}catch(e){}if(!ui)return;if(!caja||!caja.isConnected){caja=document.createElement("div");caja.style.cssText="position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:480px;margin:auto;background:#1E1420;color:#F8EFE6;font:500 16px/1.35 system-ui;padding:14px 16px;border-radius:14px;box-shadow:0 6px 24px #0008";document.body.appendChild(caja)}caja.textContent=txt};
- const g=async(u,b)=>{const r=await fetch(u,{method:b?"POST":"GET",credentials:"include",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error(r.status);return r.json()};
+ let caja=null;const di=(f,txt)=>{S.f=f;S.txt=txt;try{window.postMessage({chg:"estado",f,txt,fin:S.fin,total:S.total||0},location.origin)}catch(e){}if(!ui)return;if(!caja||!caja.isConnected){caja=document.createElement("div");caja.style.cssText="position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-width:480px;margin:auto;background:#1E1420;color:#F8EFE6;font:500 16px/1.35 system-ui;padding:14px 16px;border-radius:14px;box-shadow:0 6px 24px #0008";(document.body||document.documentElement).appendChild(caja)}caja.textContent=txt};
+ const g=async(u,b)=>{const r=await fetch(u,{method:b?"POST":"GET",credentials:"include",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined,signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error(r.status);return r.json()};
  const firma=o=>[o.loggedIn,o.salesChannel,o.shippingData?.address?.postalCode,(o.shippingData?.selectedAddresses||[]).length].join("|");
  const hay=(o,id)=>(o.items||[]).filter(i=>i.id===id).reduce((a,i)=>a+i.quantity,0);
  let toques=0,prox=0;const login=()=>[...document.querySelectorAll('[class*="vtex-login"] input,[class*="vtex-login"] [class*="ptionsListItem"],input[type="password"]')].some(x=>x.offsetParent);
@@ -50,7 +50,7 @@
  // Carrefour solo deja pagar si se entra con el botón "Continuar" de su propio carrito: se toca ese y se sigue en la página que abre
  const cf=/carrefour/.test(location.hostname),PASO="chgpaso",paso=()=>{try{const p=JSON.parse(sessionStorage[PASO]||"null");return p&&Date.now()-p.ts<6e5&&p.l===JSON.stringify(L)?p:null}catch(e){return null}};
  const aPagar=()=>/^\/checkout/.test(location.pathname);
- async function continuar(){di("entrega","Pasando al pago…");for(let i=0,visto=0;i<90;i++){const b=[...document.querySelectorAll("#proceed-to-checkout")].find(x=>x.offsetParent&&!x.disabled);if(b){if(visto%18===5)b.click();visto++}await dormir(1000)}
+ async function continuar(){di("entrega","Pasando al pago…");for(let i=0,visto=0;i<90;i++){const b=[...document.querySelectorAll("#proceed-to-checkout")].find(x=>x.offsetParent&&!x.disabled);if(b){if(visto%18===5)b.click();visto++}await dormir(1000);if(i===44)try{const p=paso();if(p&&!p.r){p.r=1;sessionStorage[PASO]=JSON.stringify(p);location.href="/?openMinicart";return}}catch(e){}}
   S.fin=true;S.total=paso()?.t||0;try{delete sessionStorage[PASO]}catch(e){}di("listo","El carrito está cargado. Tocá “Continuar”, elegí el horario y pagá.")}
  (async()=>{let antes=null,fallas=0,vueltas=0;const viene=cf?(aPagar()&&/orderFormId=/.test(location.search)?{t:0}:paso()):null;if(viene&&!aPagar())return continuar();
   for(;;){let o;try{o=await g(A)}catch(e){if(++fallas>40){di("error","La página del súper no responde. Cerrá y probá de nuevo.");return}await dormir(3000);continue}
@@ -66,7 +66,10 @@
    const mal=L.filter(x=>hay(o,x.id)<x.n),nom=[];for(const x of mal.slice(0,12)){let n=x.id;try{const r=await g(`/api/catalog_system/pub/products/search?fq=skuId:${x.id}`);n=r[0]?.productName||n}catch(e){}nom.push(n+(hay(o,x.id)?` (hay ${hay(o,x.id)} de ${x.n})`:""))}
    const falto=nom.length?" Faltó: "+nom.join(", ")+".":"";
    if(!o.loggedIn&&!D.anon){S.ok=L.filter(x=>hay(o,x.id)>=x.n).length;entrar();S.txt=`${S.ok} de ${L.length} en el carrito. `+S.txt;if(caja)caja.textContent=S.txt;await dormir(3000);continue}
-   di("entrega","Poniendo tu dirección y el horario…");let e={};try{e=await entrega(o);if(e.o)o=e.o}catch(x){e={falta:"entrega"}}
+   di("entrega","Poniendo tu dirección y el horario…");let e={};
+   // en el pago, la página también escribe en el carrito al abrir: se la deja terminar y, si igual se cruzan, se reintenta
+   if(viene)await dormir(6000);
+   for(let i=0;i<3;i++){try{e=await entrega(o);if(e.o)o=e.o;break}catch(x){e={falta:"entrega"};await dormir(3000);try{o=await g(`${A}/${o.orderFormId}`)}catch(y){}}}
    if(e.nada){S.fin=true;di("error",`Este súper no entrega en ${e.a.city||"esa dirección"}. Elegí otro en Changuito.`);return}
    if(cf&&!viene&&!e.falta&&D.sigue){try{sessionStorage[PASO]=JSON.stringify({ts:Date.now(),l:JSON.stringify(L),t:Math.round(o.value/100)})}catch(x){}di("entrega","Pasando al pago…");await dormir(600);location.href="/?openMinicart";return}
    S.faltan=nom;S.total=Math.round(o.value/100);S.carrito=o.items.length;S.fin=true;
@@ -77,5 +80,5 @@
    else di("listo",t+` Va a ${e.a.street} ${e.a.number||""}${e.v?", "+cuando(e.v):""}. Total $${S.total.toLocaleString("es-AR")} con envío. ${cf&&!viene?"Tocá “Continuar”, revisá el horario y pagá.":datos?"Revisá y pagá.":"Completá tus datos una vez y pagá."}`);
    S.fase=e.falta||!datos?"datos":"pago";
    await dormir(ui?2500:4000);if(cf&&!viene){location.href="/?openMinicart";return}if(viene){location.hash=e.falta?"#/shipping":datos?"#/payment":"#/profile";location.reload();return}location.href=e.falta?"/checkout/#/shipping":datos?"/checkout/#/payment":"/checkout/#/profile";return}
- })()
+ })().catch(()=>{S.fin=true;di("error","Se cortó la carga. Tocá “Cargar de nuevo” o volvé a cargar desde Changuito.")})
 })
