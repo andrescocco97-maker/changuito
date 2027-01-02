@@ -7,7 +7,11 @@
  const g=async(u,b)=>{const r=await fetch(u,{method:b?"POST":"GET",credentials:"include",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error(r.status);return r.json()};
  const firma=o=>[o.loggedIn,o.salesChannel,o.shippingData?.address?.postalCode,(o.shippingData?.selectedAddresses||[]).length].join("|");
  const hay=(o,id)=>(o.items||[]).filter(i=>i.id===id).reduce((a,i)=>a+i.quantity,0);
- const entrar=()=>{di("entrar","Entrá a tu cuenta. Es una sola vez: después sigo solo hasta el pago.");let ya;try{ya=sessionStorage.chglog;sessionStorage.chglog=1}catch(e){}if(!ya&&!/login/.test(location.pathname)&&!document.querySelector('input[type="password"]'))setTimeout(()=>{if(!exige)return location.href="/login?returnUrl=%2F";const b=[...document.querySelectorAll('[class*="--trigger-login"]')].find(x=>x.offsetParent)||[...document.querySelectorAll('[class*="vtex-login"] button')].find(x=>x.offsetParent);if(b)(b.tagName==="BUTTON"?b:b.querySelector("button,[role=button],p")||b).click();else di("entrar","Tocá el ícono de la persona y entrá a tu cuenta. Después sigo solo hasta el pago.")},exige?5000:1800)};
+ let toques=0,prox=0;const login=()=>[...document.querySelectorAll('[class*="vtex-login"] input,[class*="vtex-login"] [class*="ptionsListItem"],input[type="password"]')].some(x=>x.offsetParent);
+ const entrar=()=>{di("entrar",exige?"Entrá a tu cuenta (ícono de la persona). Es una sola vez: después sigo solo hasta el pago.":"Entrá a tu cuenta. Es una sola vez: después sigo solo hasta el pago.");
+  if(!exige){let ya;try{ya=sessionStorage.chglog;sessionStorage.chglog=1}catch(e){}if(!ya&&!/login/.test(location.pathname)&&!login())setTimeout(()=>location.href="/login?returnUrl=%2F",1800);return}
+  // en estos el ingreso es una ventana de la misma página, que tarda en responder: se insiste hasta que se ve
+  if(!prox)prox=Date.now()+5000;if(toques>=4||Date.now()<prox||login())return;const b=[...document.querySelectorAll('[class*="--trigger-login"]')].find(x=>x.offsetParent)||[...document.querySelectorAll('[class*="vtex-login"] button')].find(x=>x.offsetParent);if(b){toques++;prox=Date.now()+9000;(b.tagName==="BUTTON"?b:b.querySelector("button,[role=button],p")||b).click()}};
  const igual=(a,b)=>String(a||"").toLowerCase().replace(/[^a-z0-9]/g,"")===String(b||"").toLowerCase().replace(/[^a-z0-9]/g,"");
  // Jumbo, Vea y Disco anotan los retiros en tienda como si fueran envíos: se miran por el nombre
  const envio=z=>z.deliveryChannel==="delivery"&&!/reti|pick/i.test(z.id);
